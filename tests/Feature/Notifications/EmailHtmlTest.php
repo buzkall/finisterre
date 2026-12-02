@@ -35,6 +35,17 @@ beforeEach(function() {
         Schema::table('finisterre_tasks', fn(Blueprint $table) => $table->nullableMorphs('subject'));
     }
 
+    if (! Schema::hasTable('finisterre_subtasks')) {
+        Schema::create('finisterre_subtasks', function(Blueprint $table) {
+            $table->id();
+            $table->foreignId('task_id')->constrained('finisterre_tasks')->cascadeOnDelete();
+            $table->string('title');
+            $table->boolean('completed')->default(false);
+            $table->unsignedInteger('order_column')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (! Schema::hasTable('finisterre_task_changes')) {
         Schema::create('finisterre_task_changes', function(Blueprint $table) {
             $table->id();

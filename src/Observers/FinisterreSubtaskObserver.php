@@ -4,6 +4,7 @@ namespace Arzcode\Finisterre\Observers;
 
 use Arzcode\Finisterre\Jobs\SendSubtaskChangesNotification;
 use Arzcode\Finisterre\Models\FinisterreSubtask;
+use Arzcode\Finisterre\Support\PendingTaskNotifications;
 use Arzcode\Finisterre\Support\Typed;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -70,6 +71,11 @@ class FinisterreSubtaskObserver
     protected function openWindow(FinisterreSubtask $subtask, callable $rewind): void
     {
         if (! config('finisterre.subtasks.notify', true)) {
+            return;
+        }
+
+        // The subtasks filled in with a new task are listed in the email announcing it.
+        if (PendingTaskNotifications::current()->announcesAsNew($subtask->task_id)) {
             return;
         }
 

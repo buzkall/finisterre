@@ -48,7 +48,7 @@ return [
     'archive_heading'         => 'Archive task to hide it from the main list',
     'unarchive'               => 'Unarchive',
     'unarchive_heading'       => 'Unarchive task to show it in the main list',
-    'edit'                    => 'Edit',
+    'edit_or_attach'          => 'Edit or attach',
     'no_due_date'             => 'No due date',
     'no_tags'                 => 'No tags',
     'unassigned'              => 'Unassigned',

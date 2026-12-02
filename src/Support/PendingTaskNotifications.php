@@ -46,6 +46,22 @@ class PendingTaskNotifications
     }
 
     /**
+     * Whether the task was created in this request, so the email about it, still to be
+     * sent, introduces it whole: anything else added to it meanwhile (its subtasks) is
+     * already part of that introduction.
+     *
+     * When that email goes to nobody, the subtasks are not announced either, on purpose.
+     * A task created for whoever creates it, or with no assignee, would get no subtask
+     * changes email anyway: that one goes to the assignee only, never to the one editing.
+     * A task created as done tells nobody about itself, so it tells nobody about its
+     * checklist either.
+     */
+    public function announcesAsNew(int|string $taskId): bool
+    {
+        return $this->entries[(string)$taskId]['isNew'] ?? false;
+    }
+
+    /**
      * People besides the assignee who hear about the task (the followers picked while
      * creating it).
      *

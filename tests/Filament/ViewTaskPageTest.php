@@ -428,6 +428,17 @@ it('shows a read-only strip to users who may not update', function() {
         ->assertSee(TaskStatusEnum::Open->getLabel());
 });
 
+it('marks the attachments and subtasks badges as buttons with a plus, and offers to edit or attach', function() {
+    $task = pageTask();
+
+    $html = Livewire::test(ViewFinisterreTask::class, ['record' => $task->getKey()])
+        ->assertActionHasLabel('edit', 'Editar o adjuntar')
+        ->html();
+
+    // One plus on each of the two badges.
+    expect(substr_count($html, 'gap: 0.25rem'))->toBe(2);
+});
+
 it('keeps the subtasks panel away until its badge is clicked on a task without subtasks', function() {
     $task = pageTask();
 

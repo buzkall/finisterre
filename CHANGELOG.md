@@ -2,6 +2,21 @@
 
 All notable changes to `finisterre` will be documented in this file.
 
+## 4.20.0 - 2026-12-02
+
+- The create task form now has a subtasks section at the bottom, so a task can be created with its checklist.
+  Pressing Enter in a subtask adds a new one right below it instead of submitting the form, and does nothing in an
+  empty one. Reporters don't see it. The email
+  about the new task lists its subtasks, and they don't trigger a separate subtask changes notification.
+- The edit task form shows the task's subtasks too, saved as you change them like on the task page.
+- The copy as markdown button is no longer shown on the edit task form, only on the task page.
+- The attachments and subtasks badges of the task page show a plus after their count, so they read as buttons.
+- The task page's edit button is now labelled "Edit or attach".
+- The delete button of the edit task form sits at the right of the page, as on the task page.
+- On a touch screen a board card drags only after a long press, so swiping scrolls the board and its columns
+  instead of moving the card to another column.
+- A task with many subtasks no longer jumps back up while you scroll it on a phone.
+
 ## 4.19.2 - 2026-11-25
 
 - A long subtask title now wraps onto further lines instead of being cut off at the edge of its field. Line breaks

@@ -59,12 +59,14 @@ class TaskNotification extends Notification implements ShouldQueue
                 $this->taskChanges === [],
                 function(MailMessage $mail) {
                     $attachments = $this->attachmentsLine();
+                    $subtasks = $this->subtasksLine();
 
                     $mail
                         ->when(
                             filled($this->task->description),
                             fn(MailMessage $mail) => $mail->line(new HtmlString($this->embedImages($this->task->description)))
                         )
+                        ->when($subtasks, fn(MailMessage $mail) => $mail->line($subtasks))
                         ->when($attachments, fn(MailMessage $mail) => $mail->line($attachments));
                 },
                 function(MailMessage $mail) {
@@ -104,6 +106,27 @@ class TaskNotification extends Notification implements ShouldQueue
         return new HtmlString(
             '<strong>' . e(__('finisterre::finisterre.attachments')) . ' (' . $names->count() . '):</strong> ' .
             $names->map(fn($name) => e(Typed::string($name)))->implode(', ')
+        );
+    }
+
+    /**
+     * The checklist of a new task, which it may have been created with. Only an email
+     * about a new task has no changes: PendingTaskNotifications sends an existing task's
+     * email only for a save that changed something, and adds recipients (the followers
+     * picked) only while the task is being created.
+     */
+    protected function subtasksLine(): ?HtmlString
+    {
+        $titles = $this->task->subtasks()->pluck('title');
+
+        if ($titles->isEmpty()) {
+            return null;
+        }
+
+        return new HtmlString(
+            '<strong>' . e(__('finisterre::finisterre.subtasks.label')) . ':</strong><ul>' .
+            $titles->map(fn($title) => '<li>' . e(Typed::string($title)) . '</li>')->implode('') .
+            '</ul>'
         );
     }
 

@@ -27,9 +27,12 @@ use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\IconPosition;
+use Filament\Support\Enums\IconSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
+
+use function Filament\Support\generate_icon_html;
 
 /**
  * Layout of the task page: a strip of badges that double as quick actions,
@@ -245,7 +248,7 @@ class Infolist
                 ->badge()
                 ->color('gray')
                 ->icon(Heroicon::OutlinedPaperClip)
-                ->label(fn(FinisterreTask $record) => (string)$record->getMedia('tasks')->count())
+                ->label(fn(FinisterreTask $record): HtmlString => self::withAddIcon(e((string)$record->getMedia('tasks')->count())))
                 ->tooltip(__('finisterre::finisterre.attachments'))
                 ->modalHeading(__('finisterre::finisterre.attachments'))
                 ->modalWidth(Width::Large)
@@ -274,7 +277,7 @@ class Infolist
                 ->badge()
                 ->color('gray')
                 ->icon(Heroicon::OutlinedCheckCircle)
-                ->label(fn(FinisterreTask $record): HtmlString => new HtmlString(
+                ->label(fn(FinisterreTask $record): HtmlString => self::withAddIcon(
                     view('finisterre::subtasks.counter-badge', [
                         'done'  => $record->subtasks->where('completed', true)->count(),
                         'total' => $record->subtasks->count(),
@@ -284,6 +287,18 @@ class Infolist
                 ->action(fn(ViewFinisterreTask $livewire) => $livewire->toggleSubtasks())
                 ->hidden($userIsReporterOnly),
         ];
+    }
+
+    /**
+     * A plus after a counter, so the badge reads as something to click and not as
+     * a figure only. Spaced with an inline style, which needs no compiled class.
+     */
+    protected static function withAddIcon(string $html): HtmlString
+    {
+        return new HtmlString(
+            '<span style="display: inline-flex; align-items: center; gap: 0.25rem">' . $html .
+            generate_icon_html(Heroicon::Plus, size: IconSize::Small)?->toHtml() . '</span>'
+        );
     }
 
     /**

@@ -1,9 +1,12 @@
 <?php
 
 use Arzcode\Finisterre\Enums\TaskPriorityEnum;
+use Arzcode\Finisterre\Filament\Livewire\FinisterreSubtasksComponent;
 use Arzcode\Finisterre\Filament\Pages\TasksKanbanBoard;
 use Arzcode\Finisterre\Filament\Resources\FinisterreTask\Pages\CreateFinisterreTask;
+use Arzcode\Finisterre\Filament\Resources\FinisterreTask\Pages\EditFinisterreTask;
 use Arzcode\Finisterre\FinisterrePlugin;
+use Arzcode\Finisterre\Jobs\SendSubtaskChangesNotification;
 use Arzcode\Finisterre\Models\FinisterreTag;
 use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Notifications\TaskNotification;
@@ -11,7 +14,9 @@ use Arzcode\Finisterre\Notifications\TaskSmsNotification;
 use Arzcode\Finisterre\Support\TaskFollowers;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Group;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -166,6 +171,117 @@ it('ignores a follower the host does not let be added', function() {
 
     expect($task->isFollowedBy($outsider))->toBeFalse();
     Notification::assertNotSentTo($outsider, TaskNotification::class);
+});
+
+it('creates the task with its subtasks, in order and without the empty rows', function() {
+    Livewire::test(CreateFinisterreTask::class)
+        ->assertFormFieldVisible('subtasks')
+        ->fillForm([
+            'title'       => 'Move the office',
+            'priority'    => TaskPriorityEnum::Low->value,
+            'assignee_id' => $this->user->getKey(),
+            'subtasks'    => ['Pack the books', '  ', 'Book the van'],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $task = FinisterreTask::where('title', 'Move the office')->firstOrFail();
+
+    expect($task->subtasks->pluck('title')->all())->toBe(['Pack the books', 'Book the van'])
+        ->and($task->subtasks->pluck('completed')->unique()->all())->toBe([false]);
+});
+
+it('lists the subtasks in the new task email instead of announcing them as changes', function() {
+    Queue::fake();
+    config(['finisterre.subtasks.notify' => true]);
+    $assignee = User::factory()->create();
+
+    Livewire::test(CreateFinisterreTask::class)
+        ->fillForm([
+            'title'       => 'Plan the party',
+            'priority'    => TaskPriorityEnum::Low->value,
+            'assignee_id' => $assignee->getKey(),
+            'subtasks'    => ['Send the invitations <b>now</b>'],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    // The new task email goes after the response, once the subtasks are saved.
+    app(DeferredCallbackCollection::class)->invoke();
+
+    Queue::assertNotPushed(SendSubtaskChangesNotification::class);
+    Notification::assertSentTo($assignee, TaskNotification::class, function(TaskNotification $notification) use ($assignee): bool {
+        $body = collect($notification->toMail($assignee)->introLines)->map(fn($line) => (string)$line)->implode("\n");
+
+        return str_contains($body, '<li>Send the invitations &lt;b&gt;now&lt;/b&gt;</li>');
+    });
+});
+
+it('leaves the subtasks off the create form of a reporter', function() {
+    FinisterrePlugin::get()->userCanViewOnlyTheirTasks(fn(): bool => true);
+
+    Livewire::test(CreateFinisterreTask::class)
+        ->assertFormFieldHidden('subtasks');
+});
+
+it('adds a row right after the subtask enter is pressed in', function() {
+    // Two rows, added and typed into the way the page does it.
+    $component = Livewire::test(CreateFinisterreTask::class)
+        ->call('mountAction', 'add', [], ['schemaComponent' => 'form.subtasks'])
+        ->call('mountAction', 'add', [], ['schemaComponent' => 'form.subtasks']);
+
+    [$packRow, $vanRow] = array_keys($component->get('data.subtasks'));
+
+    $component
+        ->set("data.subtasks.{$packRow}.title", 'Pack the books')
+        ->set("data.subtasks.{$vanRow}.title", 'Book the van');
+
+    // Enter in the first row runs the script that row carries.
+    preg_match_all(
+        "/mountAction\\('addBetween', \\{ afterItem: '([^']+)' \\}, \\{ schemaComponent: '([^']+)' \\}\\)/",
+        html_entity_decode($component->html()),
+        $calls,
+        PREG_SET_ORDER
+    );
+
+    expect($calls)->toHaveCount(2)
+        ->and($calls[0][1])->toBe($packRow)
+        ->and($component->html())->toContain('data-finisterre-subtask');
+
+    $component->call('mountAction', 'addBetween', ['afterItem' => $calls[0][1]], ['schemaComponent' => $calls[0][2]]);
+
+    $rows = array_keys($component->get('data.subtasks'));
+
+    expect($rows)->toHaveCount(3)
+        ->and([$rows[0], $rows[2]])->toBe([$packRow, $vanRow]);
+
+    $component
+        ->set("data.subtasks.{$rows[1]}.title", 'Hire the movers')
+        ->set('data.title', 'Move the office')
+        ->set('data.priority', TaskPriorityEnum::Low->value)
+        ->set('data.assignee_id', $this->user->getKey())
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(FinisterreTask::where('title', 'Move the office')->firstOrFail()->subtasks->pluck('title')->all())
+        ->toBe(['Pack the books', 'Hire the movers', 'Book the van']);
+});
+
+it('adds no row when enter is pressed in an empty subtask', function() {
+    $html = Livewire::test(CreateFinisterreTask::class)
+        ->fillForm(['subtasks' => ['']])
+        ->html();
+
+    expect(html_entity_decode($html))->toContain("if (\$el.value.trim() === '') return;");
+});
+
+it('shows the live checklist on the edit form', function() {
+    $task = FinisterreTask::factory()->create(['creator_id' => $this->user->getKey(), 'assignee_id' => $this->user->getKey()]);
+    $task->subtasks()->create(['title' => 'Buy paint', 'completed' => false, 'order_column' => 10]);
+
+    Livewire::test(EditFinisterreTask::class, ['record' => $task->getKey()])
+        ->assertFormFieldDoesNotExist('subtasks')
+        ->assertSeeLivewire(FinisterreSubtasksComponent::class);
 });
 
 it('sends the breadcrumb back to the board, not to the tasks table', function() {

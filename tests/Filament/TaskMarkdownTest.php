@@ -197,10 +197,10 @@ it('leaves out the sections a task does not have', function() {
         ->not->toContain('## Comentarios');
 });
 
-it('copies the task as markdown from the task and edit pages for whoever configures finisterre', function(string $page) {
+it('copies the task as markdown from the task page for whoever configures finisterre', function() {
     $task = markdownTask(['title' => 'Login fails']);
 
-    $component = Livewire::test($page, ['record' => $task->getKey()])
+    $component = Livewire::test(ViewFinisterreTask::class, ['record' => $task->getKey()])
         ->assertActionVisible('copyMarkdown')
         ->assertSeeHtml('$wire.taskMarkdown()')
         ->assertSeeHtml('se abren durante ' . SharedFileController::MINUTES . ' minutos')
@@ -208,10 +208,12 @@ it('copies the task as markdown from the task and edit pages for whoever configu
         ->assertDontSeeHtml('## ');
 
     expect($component->instance()->taskMarkdown())->toStartWith("# Login fails\n");
-})->with([
-    'task page' => ViewFinisterreTask::class,
-    'edit page' => EditFinisterreTask::class,
-]);
+});
+
+it('leaves the copy off the edit page', function() {
+    Livewire::test(EditFinisterreTask::class, ['record' => markdownTask()->getKey()])
+        ->assertActionDoesNotExist('copyMarkdown');
+});
 
 it('hides the copy from users who cannot configure finisterre and refuses to build it', function() {
     FinisterrePlugin::get()->userCanConfigureFinisterre(false);

@@ -60,7 +60,7 @@ class ViewFinisterreTask extends ViewRecord
     {
         return [
             EditAction::make()
-                ->label(__('finisterre::finisterre.edit'))
+                ->label(__('finisterre::finisterre.edit_or_attach'))
                 ->icon(Heroicon::OutlinedPencilSquare)
                 ->color('gray'),
 

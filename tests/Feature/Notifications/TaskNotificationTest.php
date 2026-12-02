@@ -36,6 +36,17 @@ beforeEach(function() {
         });
     }
 
+    if (! Schema::hasTable('finisterre_subtasks')) {
+        Schema::create('finisterre_subtasks', function(Blueprint $table) {
+            $table->id();
+            $table->foreignId('task_id')->constrained('finisterre_tasks')->cascadeOnDelete();
+            $table->string('title');
+            $table->boolean('completed')->default(false);
+            $table->unsignedInteger('order_column')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (! Schema::hasTable('finisterre_task_changes')) {
         Schema::create('finisterre_task_changes', function(Blueprint $table) {
             $table->id();
@@ -264,6 +275,18 @@ it('sends the sms only once when the request succeeds', function() {
     (new TaskSmsNotification($task))->toSms(User::factory()->create());
 
     Http::assertSentCount(1);
+});
+
+it('lists the subtasks in the email of a new task only', function() {
+    $task = FinisterreTask::factory()->create();
+    $task->subtasks()->create(['title' => 'Pack the books', 'completed' => false, 'order_column' => 10]);
+    $user = User::factory()->create();
+
+    $body = fn(TaskNotification $notification): string => collect($notification->toMail($user)->introLines)
+        ->map(fn($line) => (string)$line)->implode("\n");
+
+    expect($body(new TaskNotification($task)))->toContain('<li>Pack the books</li>')
+        ->and($body(new TaskNotification($task, ['status' => 'doing'])))->not->toContain('Pack the books');
 });
 
 it('lists the changes with translated labels and readable values', function() {

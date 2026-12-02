@@ -87,6 +87,10 @@ beforeEach(function() {
 
     $this->task = FinisterreTask::factory()->create(['assignee_id' => $this->assignee->id]);
 
+    // The edits below come in later requests than the one that created the task,
+    // where its subtasks would go in the email announcing it.
+    app()->forgetScopedInstances();
+
     $this->actingAs($this->editor);
 });
 
@@ -241,6 +245,7 @@ it('opens a fresh window once the digest has been sent', function() {
 
 it('gives each task its own window', function() {
     $other = FinisterreTask::factory()->create(['assignee_id' => $this->assignee->id]);
+    app()->forgetScopedInstances();
 
     addSubtask(subtaskChecklist($this->task), 'Here');
     addSubtask(subtaskChecklist($other), 'There');

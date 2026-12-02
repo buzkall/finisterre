@@ -3,8 +3,8 @@
     copied so a task's card image can sit above the title flowforge renders itself.
     The package swaps it in by putting this directory in front of flowforge's own on
     the `flowforge::` view namespace — see FinisterreServiceProvider::registerBoardCardView().
-    Everything below the cover block is flowforge's; re-diff it against the vendor
-    file after an upgrade.
+    Everything below the cover block is flowforge's, apart from the x-init on the card
+    root (see there); re-diff it against the vendor file after an upgrade.
 --}}
 @props(['columnId', 'record'])
 
@@ -57,6 +57,30 @@
         'cursor-default' => !$hasActions && !$hasCardAction && !$hasPositionIdentifier,
     ])
     x-sortable-item="{{ $record['id'] }}"
+    {{-- The whole card is the drag handle, and the column's Sortable (Filament's x-sortable) starts a drag on the
+         first touch move, so a swipe meant to scroll moved the card to another column. On a touch screen a card
+         now drags after a long press, and moving the finger before that scrolls instead. The mouse is unchanged.
+         SortableJS reads these options at each drag start, so the instances are adjusted rather than rebuilt. A card
+         whose column has them already stops there, so a big board does one search of its columns, not one per card.
+         Otherwise every column of the board is set, empty ones too: a card dropped into one keeps its element and
+         runs no init, and a column rebuilt by Livewire brings new cards, which set it again. --}}
+    x-init="$nextTick(() => {
+        if ($el.closest('[x-sortable]')?.sortable?.options.delayOnTouchOnly) {
+            return
+        }
+
+        ($el.closest('[x-data^=flowforge]') ?? document).querySelectorAll('[x-sortable][x-sortable-group]').forEach((column) => {
+            const sortable = column.sortable
+
+            if (! sortable || sortable.options.delayOnTouchOnly) {
+                return
+            }
+
+            sortable.option('delay', 300)
+            sortable.option('delayOnTouchOnly', true)
+            sortable.option('touchStartThreshold', 5)
+        })
+    })"
     data-card-id="{{ $record['id'] }}"
     @if($hasPositionIdentifier)
         x-sortable-handle

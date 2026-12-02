@@ -48,7 +48,7 @@ return [
     'archive_heading'         => 'Archivar tarea para ocultarla del listado general',
     'unarchive'               => 'Desarchivar',
     'unarchive_heading'       => 'Desarchivar tarea para mostrarla en el listado general',
-    'edit'                    => 'Editar',
+    'edit_or_attach'          => 'Editar o adjuntar',
     'no_due_date'             => 'Sin fecha límite',
     'no_tags'                 => 'Sin etiquetas',
     'unassigned'              => 'Sin asignar',

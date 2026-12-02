@@ -43,14 +43,26 @@
                         :disabled="! $canManage"
                     />
 
-                    {{-- A one-row textarea that grows with its text, so long titles wrap instead of being cut off. --}}
+                    {{-- A one-row textarea that grows with its text, so long titles wrap instead of being cut off.
+                         A window resize only re-measures it when the width changed: a phone resizes the window
+                         each time its address bar shows or hides during a scroll, and collapsing every row to
+                         measure it shortened the page and made it jump back up. --}}
                     <x-filament::input.wrapper class="fi-fo-textarea fi-autosizable flex-grow">
                         <textarea
                             rows="1"
-                            x-data="{ resize() { $el.style.height = 'auto'; $el.style.height = $el.scrollHeight + 'px' } }"
+                            x-data="{
+                                width: window.innerWidth,
+                                resize() { $el.style.height = 'auto'; $el.style.height = $el.scrollHeight + 'px' },
+                                resizeForWidth() {
+                                    if (window.innerWidth !== this.width) {
+                                        this.width = window.innerWidth
+                                        this.resize()
+                                    }
+                                },
+                            }"
                             x-init="$nextTick(() => resize())"
                             x-on:input="resize()"
-                            x-on:resize.window="resize()"
+                            x-on:resize.window="resizeForWidth()"
                             wire:model.blur="subtasks.{{ $rowKey }}.title"
                             {{-- Enter must not add a line break or submit the surrounding task form. --}}
                             x-on:keydown.enter.prevent="$el.blur()"
