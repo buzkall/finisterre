@@ -43,3 +43,12 @@
 .fi-no-notification-actions.fi-no-notification-actions {
     justify-self: end;
 }
+
+/* Board header actions on a phone: the button keeps its look but drops its label, so they fit in one row.
+   The label stays in the DOM for screen readers. The badge sets its own font size. */
+@media (width < 40rem) {
+    .fi-btn.finisterre-icon-only-mobile {
+        font-size: 0;
+        gap: 0;
+    }
+}

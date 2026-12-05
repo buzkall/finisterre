@@ -99,9 +99,15 @@ class TasksKanbanBoard extends BoardPage
             && Route::has(static::getRouteName());
     }
 
+    /**
+     * Offered in Spotlight (pxlrbt/filament-spotlight) only to those who can open
+     * the board. The plugin's PageCommand never asks a page for access, so this is
+     * the only check; it runs per user, because the plugin registers its commands
+     * inside Filament::serving(), once the user is authenticated.
+     */
     public static function shouldRegisterSpotlight(): bool
     {
-        return false;
+        return static::canAccess();
     }
 
     public function getTitle(): string|Htmlable
@@ -114,6 +120,10 @@ class TasksKanbanBoard extends BoardPage
         return PanelLabel::plural();
     }
 
+    /**
+     * On a phone the header actions show only their icons (see
+     * `.finisterre-icon-only-mobile` in the plugin styles), so they fit in one row.
+     */
     protected function getHeaderActions(): array
     {
         return [
@@ -121,12 +131,14 @@ class TasksKanbanBoard extends BoardPage
                 ->label(__('finisterre::finisterre.create_task'))
                 ->url(FinisterreTaskResource::getUrl('create'))
                 ->createAnother(false)
-                ->keyBindings(['mod+b']),
+                ->keyBindings(['mod+b'])
+                ->extraAttributes(['class' => 'finisterre-icon-only-mobile'], merge: true),
 
             Action::make('finisterreSettings')
                 ->label(__('finisterre::finisterre.settings.nav_label'))
                 ->icon(Heroicon::Cog6Tooth)
                 ->color('gray')
+                ->extraAttributes(['class' => 'finisterre-icon-only-mobile'], merge: true)
                 ->url(fn(): string => ManageFinisterreSettings::getUrl())
                 ->visible(fn(): bool => Finisterre::get()->canConfigure()),
 
@@ -136,6 +148,7 @@ class TasksKanbanBoard extends BoardPage
                 ->label(__('finisterre::finisterre.settings.upgrade_action'))
                 ->icon(Heroicon::ArrowPath)
                 ->color('warning')
+                ->extraAttributes(['class' => 'finisterre-icon-only-mobile'], merge: true)
                 ->badge(fn(): int => count(PendingUpgrade::appliable()))
                 ->url(fn(): string => ManageFinisterreSettings::getUrl())
                 ->visible(fn(): bool => Finisterre::get()->canConfigure() && PendingUpgrade::appliable() !== []),
@@ -150,7 +163,7 @@ class TasksKanbanBoard extends BoardPage
                 ->color('gray')
                 ->badge(fn(): ?int => $this->activeFilterCount() ?: null)
                 ->alpineClickHandler("\$dispatch('finisterre-toggle-filters')")
-                ->extraAttributes(['class' => 'lg:hidden'], merge: true),
+                ->extraAttributes(['class' => 'lg:hidden finisterre-icon-only-mobile'], merge: true),
         ];
     }
 

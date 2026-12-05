@@ -17,9 +17,23 @@ class ListFinisterreTasks extends ListRecords
         ];
     }
 
-    // in case the project has a Spotlight integration, we don't want it to register the listPage
+    /**
+     * Offered in Spotlight (pxlrbt/filament-spotlight) only to those who get the
+     * table in the sidebar. Those who see all tasks have the board instead, and
+     * Spotlight offers them that.
+     */
     public static function shouldRegisterSpotlight(): bool
     {
-        return false;
+        return FinisterreTaskResource::shouldRegisterNavigation();
+    }
+
+    /**
+     * Spotlight names a resource page "{resource} / {navigation label}", and
+     * Filament leaves a list page's navigation label as its class name ("List
+     * Finisterre Tasks"), so this uses the list breadcrumb ("Listado").
+     */
+    public static function getNavigationLabel(): string
+    {
+        return __('filament-panels::resources/pages/list-records.breadcrumb');
     }
 }

@@ -2,6 +2,13 @@
 
 All notable changes to `finisterre` will be documented in this file.
 
+## 4.20.1 - 2026-12-05
+
+- On a phone the buttons at the top of the board show only their icons, so they fit in one row.
+- In Spotlight (pxlrbt/filament-spotlight) the board is offered as "Tasks" to those who can open it, and the task
+  table only to those who have it in the sidebar instead of the board. The table and create commands now read
+  "Tasks / List" and "Tasks / Create" instead of their class names.
+
 ## 4.20.0 - 2026-12-02
 
 - The create task form now has a subtasks section at the bottom, so a task can be created with its checklist.

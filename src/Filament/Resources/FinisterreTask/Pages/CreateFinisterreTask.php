@@ -16,6 +16,17 @@ class CreateFinisterreTask extends CreateRecord
     protected static bool $canCreateAnother = false;
 
     /**
+     * Spotlight (pxlrbt/filament-spotlight) names a resource page "{resource} /
+     * {navigation label}", and Filament leaves a create page's navigation label as
+     * its class name ("Create Finisterre Task"), so this uses the create
+     * breadcrumb ("Crear").
+     */
+    public static function getNavigationLabel(): string
+    {
+        return __('filament-panels::resources/pages/create-record.breadcrumb');
+    }
+
+    /**
      * The form is opened from the board, so "Tasks" has to lead back to it and
      * not to the resource's table, which is where Filament's own breadcrumb for
      * a create page points.
