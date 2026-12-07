@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Rector\CodeQuality\Rector\ClassMethod\LocallyCalledStaticMethodToNonStaticRector;
 use Rector\CodingStyle\Rector\ClassLike\NewlineBetweenClassLikeStmtsRector;
-use Rector\CodingStyle\Rector\Stmt\NewlineAfterStatementRector;
 use Rector\CodingStyle\Rector\Use_\SeparateMultiUseImportsRector;
 use Rector\Config\RectorConfig;
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
@@ -38,7 +37,6 @@ return RectorConfig::configure()
             __DIR__ . '/config',
             __DIR__ . '/resources',
         ],
-        NewlineAfterStatementRector::class,
         NewlineBetweenClassLikeStmtsRector::class,
         SafeDeclareStrictTypesRector::class,
         AddArrowFunctionReturnTypeRector::class,
@@ -59,7 +57,6 @@ return RectorConfig::configure()
         codingStyle: true,
         typeDeclarations: true,
         privatization: true,
-        earlyReturn: true,
         carbon: true,
     )
     ->withComposerBased(laravel: true)
