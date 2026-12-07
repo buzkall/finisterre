@@ -41,6 +41,16 @@ function exportTask(array $attributes = []): FinisterreTask
 }
 
 /**
+ * The files of an export of the tasks, by their path in the ZIP.
+ *
+ * @return array<string, string>
+ */
+function exportOf(FinisterreTask ...$tasks): array
+{
+    return exportContents((new TasksMarkdownExport(collect($tasks)->map->fresh()))->build());
+}
+
+/**
  * The files of an export, by their path in the ZIP.
  *
  * @return array<string, string>
@@ -74,7 +84,7 @@ it('writes the tasks, their subtasks and comments into tasks.md, and their files
 
     $second = exportTask(['title' => 'Slow board']);
 
-    $files = exportContents((new TasksMarkdownExport(collect([$first->fresh(), $second->fresh()])))->build());
+    $files = exportOf($first, $second);
     $markdown = $files['tasks.md'];
 
     expect($markdown)
@@ -98,7 +108,7 @@ it('keeps two files of the same name apart', function() {
     $task->addMediaFromString('one')->usingFileName('log.txt')->toMediaCollection('tasks', 'public');
     $task->addMediaFromString('two')->usingFileName('log.txt')->toMediaCollection('tasks', 'public');
 
-    $files = exportContents((new TasksMarkdownExport(collect([$task->fresh()])))->build());
+    $files = exportOf($task);
 
     expect($files)->toHaveKeys(['assets/' . $task->id . '/log.txt', 'assets/' . $task->id . '/log-2.txt'])
         ->and($files['tasks.md'])->toContain('(assets/' . $task->id . '/log-2.txt)');
@@ -109,7 +119,7 @@ it('names a file it cannot read instead of linking it', function() {
     $media = $task->addMediaFromString('gone')->usingFileName('gone.txt')->toMediaCollection('tasks', 'public');
     Storage::disk('public')->delete($media->getPathRelativeToRoot());
 
-    $files = exportContents((new TasksMarkdownExport(collect([$task->fresh()])))->build());
+    $files = exportOf($task);
 
     expect($files['tasks.md'])->toContain('- [gone.txt](gone.txt)')
         ->and(count($files))->toBe(1);
@@ -185,6 +195,17 @@ it('downloads the picked tasks once through a signed link', function() {
 
     // Deleted once sent: the link downloads it only once.
     $this->get($link)->assertNotFound();
+});
+
+it('leaves out the statuses the board hides', function() {
+    config()->set('finisterre.hidden_statuses', [TaskStatusEnum::Backlog->value]);
+    $open = exportTask(['title' => 'Open one']);
+    exportTask(['title' => 'Backlog one', 'status' => TaskStatusEnum::Backlog]);
+
+    Livewire::test(TasksKanbanBoard::class)
+        ->mountAction('exportMarkdown')
+        ->assertSchemaStateSet(['statuses' => [TaskStatusEnum::Open->value], 'tasks' => [$open->id]])
+        ->assertSchemaComponentExists('statuses', 'mountedActionSchema0', fn(ToggleButtons $field): bool => array_keys($field->getOptions()) === [TaskStatusEnum::Open->value]);
 });
 
 it('refuses a task that is not on the list', function() {

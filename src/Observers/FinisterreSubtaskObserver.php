@@ -71,23 +71,12 @@ class FinisterreSubtaskObserver
      */
     protected function openWindow(FinisterreSubtask $subtask, callable $rewind): void
     {
-        if (! config('finisterre.subtasks.notify', true)) {
-            return;
-        }
-
-        if (SubtaskNotificationsMute::isMuted($subtask->task_id)) {
-            return;
-        }
-
         // The subtasks filled in with a new task are listed in the email announcing it.
         if (PendingTaskNotifications::current()->announcesAsNew($subtask->task_id)) {
             return;
         }
 
-        $assigneeId = $this->assigneeIdFor($subtask->task_id);
-
-        // Nobody to tell, or the assignee is the one doing the editing.
-        if ($assigneeId === null || $assigneeId === auth()->id()) {
+        if (SubtaskNotificationsMute::isMuted($subtask->task_id) || ! self::notifiesAssigneeOf($subtask->task_id)) {
             return;
         }
 
@@ -121,18 +110,27 @@ class FinisterreSubtaskObserver
     }
 
     /**
-     * Read straight from the table rather than through FinisterreTask: the model
-     * carries a global scope keyed off auth()->id() (nobody, in a worker) and
-     * eager-loads tags, neither of which one integer is worth.
+     * Whether an edit of the task's checklist by the signed-in user would be
+     * reported: the notifications are on, and the task has an assignee who is
+     * somebody else. The checklist offers its mute on the same terms.
+     *
+     * The assignee is read straight from the table rather than through
+     * FinisterreTask: the model carries a global scope keyed off auth()->id()
+     * (nobody, in a worker) and eager-loads tags, neither of which one integer
+     * is worth.
      */
-    protected function assigneeIdFor(int $taskId): ?int
+    public static function notifiesAssigneeOf(int $taskId): bool
     {
-        $assigneeId = DB::table(Typed::string(config('finisterre.table_name')))
-            ->where('id', $taskId)
-            ->value('assignee_id');
+        if (! config('finisterre.subtasks.notify', true)) {
+            return false;
+        }
 
-        // Cast so the identity check against auth()->id() holds on drivers that
-        // hand integers back as strings.
-        return Typed::nullableInt($assigneeId);
+        // Cast both sides, so the identity check holds on drivers and user models
+        // that hand integers back as strings.
+        $assigneeId = Typed::nullableInt(DB::table(Typed::string(config('finisterre.table_name')))
+            ->where('id', $taskId)
+            ->value('assignee_id'));
+
+        return $assigneeId !== null && $assigneeId !== Typed::nullableInt(auth()->id());
     }
 }

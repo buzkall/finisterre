@@ -5,6 +5,7 @@ namespace Arzcode\Finisterre\Filament\Livewire;
 use Arzcode\Finisterre\FinisterrePlugin;
 use Arzcode\Finisterre\Models\FinisterreSubtask;
 use Arzcode\Finisterre\Models\FinisterreTask;
+use Arzcode\Finisterre\Observers\FinisterreSubtaskObserver;
 use Arzcode\Finisterre\Support\SubtaskNotificationsMute;
 use Arzcode\Finisterre\Support\Typed;
 use Carbon\CarbonImmutable;
@@ -177,21 +178,10 @@ class FinisterreSubtasksComponent extends Component
         $this->loadSubtasks();
     }
 
-    /**
-     * Only offered when an edit here would notify somebody: the checklist
-     * notifications are on, and the task's assignee is not the one editing.
-     */
+    /** Only offered when an edit here would notify somebody. */
     public function canMute(): bool
     {
-        if (! $this->canManage() || ! config('finisterre.subtasks.notify', true)) {
-            return false;
-        }
-
-        // Cast both sides, as the observer does: drivers and user models may hand
-        // either id back as a string.
-        $assigneeId = Typed::nullableInt($this->record?->assignee_id);
-
-        return $assigneeId !== null && $assigneeId !== Typed::nullableInt(auth()->id());
+        return $this->canManage() && FinisterreSubtaskObserver::notifiesAssigneeOf(Typed::int($this->record?->id));
     }
 
     public function mutedUntil(): ?CarbonImmutable

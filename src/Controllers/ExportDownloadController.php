@@ -46,6 +46,6 @@ class ExportDownloadController extends Controller
 
         abort_unless(is_file($path), 404);
 
-        return response()->download($path, preg_replace('/-[a-z0-9]{8}\.zip$/', '.zip', $file))->deleteFileAfterSend();
+        return response()->download($path, TasksMarkdownExport::downloadName($file))->deleteFileAfterSend();
     }
 }

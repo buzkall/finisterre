@@ -572,18 +572,6 @@ it('opens no window while the task is muted', function() {
     Queue::assertNothingPushed();
 });
 
-it('drops a digest whose window was open when the task was muted', function() {
-    $component = subtaskChecklist($this->task);
-    addSubtask($component, 'Before the mute');
-    $component->mute();
-    addSubtask($component, 'During the mute');
-
-    Notification::fake();
-    queuedDigest()->handle();
-
-    Notification::assertNothingSent();
-});
-
 it('notifies again once the task is unmuted', function() {
     $component = subtaskChecklist($this->task);
     $component->mute();
@@ -638,21 +626,7 @@ it('refuses to mute a task nobody would be notified about', function() {
     subtaskChecklist($this->task)->mute();
 })->throws(HttpException::class);
 
-it('drops the digest when the mute was lifted before it ran', function() {
-    $component = subtaskChecklist($this->task);
-    addSubtask($component, 'Before the mute');
-    $this->travel(1)->seconds();
-    $component->mute();
-    addSubtask($component, 'During the mute');
-    $component->unmute();
-
-    Notification::fake();
-    queuedDigest()->handle();
-
-    Notification::assertNothingSent();
-});
-
-it('drops the digest when the mute ran out before it ran', function() {
+it('drops a digest whose window was open when the task was muted', function(Closure $after) {
     config(['finisterre.subtasks.mute_minutes' => 1]);
 
     $component = subtaskChecklist($this->task);
@@ -661,13 +635,21 @@ it('drops the digest when the mute ran out before it ran', function() {
     $component->mute();
     addSubtask($component, 'During the mute');
 
-    $this->travel(5)->minutes();
+    $after->call($this, $component);
 
     Notification::fake();
     queuedDigest()->handle();
 
     Notification::assertNothingSent();
-});
+})->with([
+    'still muted'       => fn() => function() {},
+    'mute lifted early' => fn() => function(FinisterreSubtasksComponent $component) {
+        $component->unmute();
+    },
+    'mute ran out' => fn() => function() {
+        $this->travel(5)->minutes();
+    },
+]);
 
 it('sends a digest whose window opened after an earlier mute ended', function() {
     $component = subtaskChecklist($this->task);

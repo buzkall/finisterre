@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Cache;
  * it opens a window from the checklist as it stands then.
  *
  * Kept in the cache rather than a column, so it needs no migration and simply
- * expires on its own.
+ * expires on its own: one entry per task, with when the mute started (in
+ * milliseconds) and until when it lasts (in seconds, 0 once lifted).
  */
 class SubtaskNotificationsMute
 {
@@ -26,19 +27,36 @@ class SubtaskNotificationsMute
 
     public static function mute(int $taskId): CarbonImmutable
     {
-        $until = CarbonImmutable::now()->addMinutes(self::minutes());
+        $now = CarbonImmutable::now();
+        $until = $now->addMinutes(self::minutes());
 
-        Cache::put(self::key($taskId), $until->getTimestamp(), $until);
-
-        // Kept past the mute itself, for as long as a digest opened before it may
-        // still be waiting: one is due at most the configured delay after it opened.
-        Cache::put(
-            self::startedKey($taskId),
-            CarbonImmutable::now()->getTimestampMs(),
-            $until->max(CarbonImmutable::now()->addMinutes(Typed::int(config('finisterre.subtasks.notification_delay_minutes', 30)) + 30))
-        );
+        self::store($taskId, $now->getTimestampMs(), $until->getTimestamp());
 
         return $until;
+    }
+
+    /** Lifted, but its start kept for the digests opened before it. */
+    public static function unmute(int $taskId): void
+    {
+        $started = self::entry($taskId)['started'];
+
+        if ($started !== null) {
+            self::store($taskId, $started, 0);
+        }
+    }
+
+    public static function until(int $taskId): ?CarbonImmutable
+    {
+        $until = self::entry($taskId)['until'];
+
+        return $until > CarbonImmutable::now()->getTimestamp()
+            ? CarbonImmutable::createFromTimestamp($until, Typed::string(config('app.timezone', 'UTC')))
+            : null;
+    }
+
+    public static function isMuted(int $taskId): bool
+    {
+        return self::entry($taskId)['until'] > CarbonImmutable::now()->getTimestamp();
     }
 
     /**
@@ -47,43 +65,36 @@ class SubtaskNotificationsMute
      */
     public static function mutedSince(int $taskId, int $timestampMs): bool
     {
-        if (self::isMuted($taskId)) {
-            return true;
-        }
+        ['started' => $started, 'until' => $until] = self::entry($taskId);
 
-        $startedAt = Cache::get(self::startedKey($taskId));
-
-        return is_numeric($startedAt) && (int)$startedAt >= $timestampMs;
+        return $until > CarbonImmutable::now()->getTimestamp() || ($started !== null && $started >= $timestampMs);
     }
 
-    public static function unmute(int $taskId): void
+    /**
+     * Kept past the mute itself, for as long as a digest opened before it may
+     * still be waiting: one is due at most the configured delay after it opened.
+     */
+    protected static function store(int $taskId, int $started, int $until): void
     {
-        Cache::forget(self::key($taskId));
+        $keep = CarbonImmutable::createFromTimestampMs($started)
+            ->addMinutes(Typed::int(config('finisterre.subtasks.notification_delay_minutes', 30)) + 30);
+
+        Cache::put(self::key($taskId), ['started' => $started, 'until' => $until], $keep->max(CarbonImmutable::createFromTimestamp($until)));
     }
 
-    public static function until(int $taskId): ?CarbonImmutable
+    /** @return array{started: ?int, until: int} */
+    protected static function entry(int $taskId): array
     {
-        $timestamp = Cache::get(self::key($taskId));
+        $entry = Typed::array(Cache::get(self::key($taskId), []));
 
-        if (! is_numeric($timestamp) || (int)$timestamp <= CarbonImmutable::now()->getTimestamp()) {
-            return null;
-        }
-
-        return CarbonImmutable::createFromTimestamp((int)$timestamp, Typed::string(config('app.timezone', 'UTC')));
-    }
-
-    public static function isMuted(int $taskId): bool
-    {
-        return self::until($taskId) instanceof CarbonImmutable;
+        return [
+            'started' => Typed::nullableInt($entry['started'] ?? null),
+            'until'   => Typed::int($entry['until'] ?? 0),
+        ];
     }
 
     protected static function key(int $taskId): string
     {
         return 'finisterre.subtasks.muted.' . $taskId;
-    }
-
-    protected static function startedKey(int $taskId): string
-    {
-        return 'finisterre.subtasks.mute_started.' . $taskId;
     }
 }

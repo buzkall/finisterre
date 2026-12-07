@@ -9,6 +9,7 @@ use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Models\FinisterreTaskComment;
 use Closure;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use League\HTMLToMarkdown\HtmlConverter;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -25,15 +26,34 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  */
 class TaskMarkdown
 {
-    /** @var Closure(string, string, string): string */
+    /** @var Closure(string, string): string the link to a file of the task */
     protected Closure $fileLink;
 
-    /**
-     * @param  (Closure(string $disk, string $path, string $name): string)|null  $fileLink  the link to a file of the task
-     */
+    protected ?HtmlConverter $converter = null;
+
     public function __construct(protected FinisterreTask $task, ?Closure $fileLink = null)
     {
         $this->fileLink = $fileLink ?? SharedFileController::url(...);
+    }
+
+    /**
+     * What the markdown reads of a task, to eager-load when writing several. The
+     * comments are only the ones the signed-in user may see, oldest first.
+     *
+     * @return array<int|string, string|Closure>
+     */
+    public static function relations(): array
+    {
+        return [
+            'tags', 'subtasks', 'media', 'assignee', 'creator',
+            'comments' => self::visibleComments(...),
+        ];
+    }
+
+    /** @param  HasMany<FinisterreTaskComment, FinisterreTask>  $query */
+    protected static function visibleComments(HasMany $query): void
+    {
+        $query->visibleTo(UserModel::authId())->with('creator')->oldest()->oldest('id');
     }
 
     public function toMarkdown(): string
@@ -48,7 +68,7 @@ class TaskMarkdown
                 ->map(fn(FinisterreSubtask $subtask): string => '- [' . ($subtask->completed ? 'x' : ' ') . '] ' . $subtask->title)
                 ->implode("\n")),
             $this->section('attachments', $task->getMedia('tasks')
-                ->map(fn(Media $media): string => '- [' . $media->file_name . '](' . ($this->fileLink)($media->disk, $media->getPathRelativeToRoot(), $media->file_name) . ')')
+                ->map(fn(Media $media): string => '- [' . $media->file_name . '](' . ($this->fileLink)($media->disk, $media->getPathRelativeToRoot()) . ')')
                 ->implode("\n")),
             $this->section('comments', $this->comments()),
         ];
@@ -78,12 +98,12 @@ class TaskMarkdown
 
     protected function comments(): string
     {
-        return $this->task->comments()
-            ->visibleTo(UserModel::authId())
-            ->with('creator')
-            ->oldest()
-            ->oldest('id')
-            ->get()
+        // Loaded with relations() when several tasks are written at once.
+        $comments = $this->task->relationLoaded('comments')
+            ? $this->task->comments
+            : tap($this->task->comments(), self::visibleComments(...))->get();
+
+        return $comments
             ->map(function(FinisterreTaskComment $comment): string {
                 $author = $comment->creator ? UserModel::displayName($comment->creator) : 'N/A';
 
@@ -103,14 +123,14 @@ class TaskMarkdown
             return '';
         }
 
-        $converter = new HtmlConverter([
+        $this->converter ??= new HtmlConverter([
             'strip_tags'   => true,
             'remove_nodes' => 'script style',
             'header_style' => 'atx',
             'hard_break'   => true,
         ]);
 
-        return trim($converter->convert($this->shareImages($html)));
+        return trim($this->converter->convert($this->shareImages($html)));
     }
 
     /**
@@ -124,7 +144,7 @@ class TaskMarkdown
 
             return $file === null
                 ? $match[0]
-                : $match[1] . $match[2] . e(($this->fileLink)(AttachmentsDisk::name(), $file, basename($file))) . $match[2];
+                : $match[1] . $match[2] . e(($this->fileLink)(AttachmentsDisk::name(), $file)) . $match[2];
         }, $html);
     }
 

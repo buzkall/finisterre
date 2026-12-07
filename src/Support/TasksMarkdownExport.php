@@ -33,6 +33,12 @@ class TasksMarkdownExport
     /** @var array<string, string> path in the ZIP of each file already added, keyed by disk and path */
     protected array $added = [];
 
+    /** @var array<string, true> the paths in the ZIP already taken */
+    protected array $taken = [];
+
+    /** @var list<string> copies of the files, which ZipArchive reads only when it is closed */
+    protected array $copies = [];
+
     /**
      * @param  Collection<int, FinisterreTask>  $tasks
      */
@@ -47,6 +53,7 @@ class TasksMarkdownExport
 
         File::ensureDirectoryExists(self::directory());
 
+        // The random part keeps the name from being guessed; downloadName() drops it.
         $name = 'tasks-' . now()->format('Y-m-d-His') . '-' . Str::lower(Str::random(8)) . '.zip';
 
         $this->zip = new ZipArchive;
@@ -55,10 +62,20 @@ class TasksMarkdownExport
             throw new RuntimeException('Could not create the export at ' . self::directory() . '/' . $name);
         }
 
-        $this->zip->addFromString('tasks.md', $this->markdown());
-        $this->zip->close();
+        try {
+            $this->zip->addFromString('tasks.md', $this->markdown());
+            $this->zip->close();
+        } finally {
+            File::delete($this->copies);
+        }
 
         return $name;
+    }
+
+    /** The name the ZIP is downloaded as: build()'s name without its random part. */
+    public static function downloadName(string $file): string
+    {
+        return (string)preg_replace('/-[a-z0-9]{8}\.zip$/', '.zip', $file);
     }
 
     public static function directory(): string
@@ -75,17 +92,21 @@ class TasksMarkdownExport
 
         $tasks = $this->tasks->map(fn(FinisterreTask $task): string => trim((new TaskMarkdown(
             $task,
-            fn(string $disk, string $path, string $name): string => $this->asset($task, $disk, $path, $name)
+            fn(string $disk, string $path): string => $this->asset($task, $disk, $path)
         ))->toMarkdown()));
 
         return $intro . "\n\n" . $tasks->implode("\n\n---\n\n") . "\n";
     }
 
     /**
-     * Copies the file into the ZIP, once however many times it is linked, and
-     * returns its path there. A file that cannot be read keeps the name only.
+     * Puts the file in the ZIP, once however many times it is linked, and returns
+     * its path there. A file that cannot be read keeps its name only.
+     *
+     * Streamed into a temporary copy rather than read into a string: ZipArchive
+     * holds every string it is given until it is closed, so a project with large
+     * attachments would need them all in memory at once.
      */
-    protected function asset(FinisterreTask $task, string $disk, string $path, string $name): string
+    protected function asset(FinisterreTask $task, string $disk, string $path): string
     {
         $key = $disk . ':' . $path;
 
@@ -93,25 +114,42 @@ class TasksMarkdownExport
             return $this->added[$key];
         }
 
-        $contents = rescue(fn(): ?string => Storage::disk($disk)->get($path), null, report: false);
+        $copy = $this->copy($disk, $path);
 
-        if (! is_string($contents)) {
-            return $name;
+        if ($copy === null) {
+            return basename($path);
         }
 
-        $target = $this->uniquePath('assets/' . $task->id . '/' . $this->safeName($name));
-        $this->zip->addFromString($target, $contents);
+        $target = $this->uniquePath('assets/' . $task->id . '/' . $this->safeName(basename($path)));
+        $this->zip->addFile($copy, $target);
+        $this->taken[$target] = true;
 
         return $this->added[$key] = $target;
     }
 
+    protected function copy(string $disk, string $path): ?string
+    {
+        $stream = rescue(fn() => Storage::disk($disk)->readStream($path), null, report: false);
+
+        if (! is_resource($stream)) {
+            return null;
+        }
+
+        $this->copies[] = $copy = Typed::string(tempnam(sys_get_temp_dir(), 'finisterre-export-'));
+
+        // Given the stream, file_put_contents() copies it in chunks.
+        file_put_contents($copy, $stream);
+        fclose($stream);
+
+        return $copy;
+    }
+
     protected function uniquePath(string $path): string
     {
-        $taken = array_flip($this->added);
         $candidate = $path;
         $suffix = 2;
 
-        while (isset($taken[$candidate])) {
+        while (isset($this->taken[$candidate])) {
             $candidate = preg_replace('/(\.[^.\/]*)?$/', '-' . $suffix++ . '$1', $path, 1) ?? $path;
         }
 

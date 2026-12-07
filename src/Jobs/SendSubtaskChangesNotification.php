@@ -44,6 +44,12 @@ class SendSubtaskChangesNotification implements ShouldBeUniqueUntilProcessing, S
     protected const int PANEL_ENTRIES = 5;
 
     /**
+     * When the window opened, in milliseconds, set by the edit that opens it. Not
+     * promoted, so a job queued by an earlier version reads null rather than failing.
+     */
+    public ?int $openedAt = null;
+
+    /**
      * The task id rather than the model: the task may be deleted during the
      * window (which would fail the job on ModelNotFoundException), and the
      * assignee may change, in which case the digest belongs to the new one.
@@ -54,13 +60,6 @@ class SendSubtaskChangesNotification implements ShouldBeUniqueUntilProcessing, S
     {
         $this->openedAt = now()->getTimestampMs();
     }
-
-    /**
-     * When the window opened, in milliseconds: the job is built by the edit that
-     * opens it. A plain property rather than a promoted one, so a job queued by
-     * an earlier version still reads as null instead of failing on access.
-     */
-    public ?int $openedAt = null;
 
     public function uniqueId(): string
     {

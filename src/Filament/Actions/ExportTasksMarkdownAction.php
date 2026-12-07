@@ -6,6 +6,7 @@ use Arzcode\Finisterre\Controllers\ExportDownloadController;
 use Arzcode\Finisterre\Enums\TaskStatusEnum;
 use Arzcode\Finisterre\Facades\Finisterre;
 use Arzcode\Finisterre\Models\FinisterreTask;
+use Arzcode\Finisterre\Support\TaskMarkdown;
 use Arzcode\Finisterre\Support\TasksMarkdownExport;
 use Arzcode\Finisterre\Support\Typed;
 use Filament\Actions\Action;
@@ -15,6 +16,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Component;
 
@@ -31,7 +33,7 @@ use Livewire\Component;
 class ExportTasksMarkdownAction extends Action
 {
     /** Statuses whose tasks are not ticked to begin with: their work is over. */
-    protected const FINISHED = [TaskStatusEnum::Done, TaskStatusEnum::Rejected];
+    protected const FINISHED = [TaskStatusEnum::Done->value, TaskStatusEnum::Rejected->value];
 
     public static function getDefaultName(): ?string
     {
@@ -51,10 +53,7 @@ class ExportTasksMarkdownAction extends Action
             ->modalWidth(Width::TwoExtraLarge)
             ->modalSubmitActionLabel(__('finisterre::finisterre.export_markdown.submit'))
             ->fillForm(function(): array {
-                $statuses = array_values(array_diff(
-                    array_keys(self::statusOptions()),
-                    array_map(fn(TaskStatusEnum $status): string => $status->value, self::FINISHED)
-                ));
+                $statuses = array_values(array_diff(array_keys(self::statusOptions()), self::FINISHED));
 
                 return ['statuses' => $statuses, 'tasks' => self::taskIds($statuses)];
             })
@@ -64,7 +63,7 @@ class ExportTasksMarkdownAction extends Action
                 ToggleButtons::make('statuses')
                     ->label(__('finisterre::finisterre.export_markdown.statuses'))
                     ->options(fn(): array => self::statusOptions())
-                    ->colors(fn(): array => collect(TaskStatusEnum::cases())
+                    ->colors(TaskStatusEnum::filteredCases()
                         ->mapWithKeys(fn(TaskStatusEnum $status): array => [$status->value => $status->getColor()])
                         ->all())
                     ->multiple()
@@ -87,11 +86,9 @@ class ExportTasksMarkdownAction extends Action
                 $ids = array_map(fn(mixed $id): int => Typed::int($id), Typed::array($data['tasks'] ?? []));
 
                 // Through the model, so the global scope keeps out any id the user cannot see.
-                $tasks = self::tasks()
-                    ->filter(fn(FinisterreTask $task): bool => in_array($task->id, $ids, true))
-                    ->load(['tags', 'subtasks', 'media', 'assignee', 'creator']);
+                $tasks = self::inBoardOrder(self::query()->whereKey($ids)->with(TaskMarkdown::relations())->latest()->get());
 
-                $livewire->redirect(ExportDownloadController::url((new TasksMarkdownExport($tasks->values()))->build()));
+                $livewire->redirect(ExportDownloadController::url((new TasksMarkdownExport($tasks))->build()));
             });
     }
 
@@ -102,11 +99,14 @@ class ExportTasksMarkdownAction extends Action
      */
     protected static function statusOptions(): array
     {
-        $counts = self::tasks()->countBy(fn(FinisterreTask $task): string => $task->status->value);
+        $counts = self::query()->toBase()
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
 
-        return collect(TaskStatusEnum::cases())
-            ->filter(fn(TaskStatusEnum $status): bool => $counts->has($status->value))
-            ->mapWithKeys(fn(TaskStatusEnum $status): array => [$status->value => $status->getLabel() . ' (' . $counts[$status->value] . ')'])
+        return collect(TaskStatusEnum::options())
+            ->filter(fn(string $label, string $status): bool => $counts->has($status))
+            ->map(fn(string $label, string $status): string => $label . ' (' . Typed::int($counts[$status]) . ')')
             ->all();
     }
 
@@ -120,22 +120,42 @@ class ExportTasksMarkdownAction extends Action
     }
 
     /**
-     * The tasks the user can see, archived ones left out, by status in board
-     * order and then newest first. With statuses, only the tasks in them.
+     * The tasks of the statuses, with what the list shows of them only.
      *
-     * @param  array<mixed>|null  $statuses
+     * @param  array<mixed>  $statuses
      * @return Collection<int, FinisterreTask>
      */
-    protected static function tasks(?array $statuses = null): Collection
+    protected static function tasks(array $statuses): Collection
     {
-        $order = array_flip(array_map(fn(TaskStatusEnum $status): string => $status->value, TaskStatusEnum::cases()));
+        return self::inBoardOrder(self::query()
+            ->whereIn('status', $statuses)
+            ->latest()
+            ->get(['id', 'title', 'status']));
+    }
 
+    /**
+     * The tasks the user can see, archived ones and the board's hidden statuses
+     * left out.
+     *
+     * @return Builder<FinisterreTask>
+     */
+    protected static function query(): Builder
+    {
         return FinisterreTask::query()
             ->notArchived()
-            ->when($statuses !== null, fn($query) => $query->whereIn('status', $statuses))
-            ->latest()
-            ->get()
-            ->sortBy(fn(FinisterreTask $task): int => $order[$task->status->value])
-            ->values();
+            ->whereIn('status', TaskStatusEnum::filteredCases()->map(fn(TaskStatusEnum $status): string => $status->value)->all());
+    }
+
+    /**
+     * By status in board order, keeping the order they came in within each.
+     *
+     * @param  Collection<int, FinisterreTask>  $tasks
+     * @return Collection<int, FinisterreTask>
+     */
+    protected static function inBoardOrder(Collection $tasks): Collection
+    {
+        $order = array_flip(TaskStatusEnum::values());
+
+        return $tasks->sortBy(fn(FinisterreTask $task): int => Typed::int($order[$task->status->value] ?? null))->values();
     }
 }
