@@ -7,6 +7,7 @@ use Arzcode\Finisterre\Models\FinisterreSubtask;
 use Arzcode\Finisterre\Models\FinisterreTag;
 use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Models\FinisterreTaskComment;
+use Closure;
 use DateTimeInterface;
 use League\HTMLToMarkdown\HtmlConverter;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -18,11 +19,22 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *
  * The images in the description and comments, and the attachments, link to the
  * file through a signed URL that opens it without a login for a few minutes
- * (see SharedFileController): the assistant has no session in the panel.
+ * (see SharedFileController): the assistant has no session in the panel. The
+ * export (TasksMarkdownExport) passes its own $fileLink instead, which puts the
+ * file in the ZIP and links to it there.
  */
 class TaskMarkdown
 {
-    public function __construct(protected FinisterreTask $task) {}
+    /** @var Closure(string, string, string): string */
+    protected Closure $fileLink;
+
+    /**
+     * @param  (Closure(string $disk, string $path, string $name): string)|null  $fileLink  the link to a file of the task
+     */
+    public function __construct(protected FinisterreTask $task, ?Closure $fileLink = null)
+    {
+        $this->fileLink = $fileLink ?? SharedFileController::url(...);
+    }
 
     public function toMarkdown(): string
     {
@@ -36,7 +48,7 @@ class TaskMarkdown
                 ->map(fn(FinisterreSubtask $subtask): string => '- [' . ($subtask->completed ? 'x' : ' ') . '] ' . $subtask->title)
                 ->implode("\n")),
             $this->section('attachments', $task->getMedia('tasks')
-                ->map(fn(Media $media): string => '- [' . $media->file_name . '](' . SharedFileController::url($media->disk, $media->getPathRelativeToRoot()) . ')')
+                ->map(fn(Media $media): string => '- [' . $media->file_name . '](' . ($this->fileLink)($media->disk, $media->getPathRelativeToRoot(), $media->file_name) . ')')
                 ->implode("\n")),
             $this->section('comments', $this->comments()),
         ];
@@ -112,7 +124,7 @@ class TaskMarkdown
 
             return $file === null
                 ? $match[0]
-                : $match[1] . $match[2] . e(SharedFileController::url(AttachmentsDisk::name(), $file)) . $match[2];
+                : $match[1] . $match[2] . e(($this->fileLink)(AttachmentsDisk::name(), $file, basename($file))) . $match[2];
         }, $html);
     }
 

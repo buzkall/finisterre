@@ -4,6 +4,7 @@ namespace Arzcode\Finisterre\Filament\Pages;
 
 use Arzcode\Finisterre\Enums\TaskStatusEnum;
 use Arzcode\Finisterre\Facades\Finisterre;
+use Arzcode\Finisterre\Filament\Actions\ExportTasksMarkdownAction;
 use Arzcode\Finisterre\Filament\Resources\FinisterreTaskResource;
 use Arzcode\Finisterre\Filament\Widgets\FilterTasksWidget;
 use Arzcode\Finisterre\Models\FinisterreSubtask;
@@ -132,6 +133,9 @@ class TasksKanbanBoard extends BoardPage
                 ->url(FinisterreTaskResource::getUrl('create'))
                 ->createAnother(false)
                 ->keyBindings(['mod+b'])
+                ->extraAttributes(['class' => 'finisterre-icon-only-mobile'], merge: true),
+
+            ExportTasksMarkdownAction::make()
                 ->extraAttributes(['class' => 'finisterre-icon-only-mobile'], merge: true),
 
             Action::make('finisterreSettings')

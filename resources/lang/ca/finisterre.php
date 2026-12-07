@@ -162,6 +162,14 @@ return [
     'attachments_max_size'             => 'Fitxers permesos: imatges, PDF i vídeos. Mida màxima: :size per fitxer.',
     'related_record'                   => 'Registre relacionat',
 
+    'export_markdown' => [
+        'label'    => 'Exportar com a markdown',
+        'help'     => 'Descarrega un ZIP amb les tasques triades en un fitxer tasks.md, amb les seves subtasques i comentaris, i una carpeta assets amb els seus adjunts i imatges. Tria els estats per llistar les seves tasques, totes marcades; les arxivades no hi apareixen.',
+        'statuses' => 'Estats',
+        'tasks'    => 'Tasques',
+        'submit'   => 'Descarregar ZIP',
+        'intro'    => ':count tasques exportades el :date',
+    ],
     'copy_markdown' => [
         'label'       => 'Copiar com a markdown',
         'copied'      => 'Tasca copiada com a markdown',

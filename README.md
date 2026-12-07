@@ -408,6 +408,24 @@ somebody, so not to the assignee on their own task.
 The mute is kept in the default cache store, so the web servers and the queue workers have to share
 it, as the grouping above already requires.
 
+## Export as markdown
+
+**Export as markdown**, at the top of the board, downloads several tasks as a ZIP: a `tasks.md` with
+each task as "Copy as markdown" on the task page writes it (details, description, subtasks, attachments
+and comments), and an `assets/` folder with their attachments and the images of their descriptions and
+comments, which the markdown links by relative path. Use it to size up the pending work, or hand a
+whole project to an assistant.
+
+Its modal lists the tasks on the board that you can see, archived ones left out, narrowed by the
+statuses picked at its top: the unfinished ones to begin with, each with its number of tasks. Every task
+of those statuses is ticked, and you can untick some or search them; pick every status to export the
+whole project. Like the copy of a single task, it is offered only to
+users who can configure Finisterre.
+
+The ZIP is built in `storage/app/finisterre-exports` and downloaded once through a signed link that
+lasts ten minutes, then deleted. Exports nobody downloaded are cleared when the next one is built, after
+a day. Building it needs PHP's `zip` extension.
+
 ## Reply by email
 
 When it's on, replying to any task email adds the reply as a **comment** on the task, written by the user whose address

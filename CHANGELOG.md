@@ -8,6 +8,11 @@ All notable changes to `finisterre` will be documented in this file.
   changes for an hour (`finisterre.subtasks.mute_minutes`), so a checklist can be reworked without a digest of every
   step. A digest already waiting for that task is dropped too, and lifting the mute early does not bring the muted
   changes back. The link shows until when the mute lasts, and clicking it again lifts it.
+- "Export as markdown" at the top of the board downloads the tasks you pick as a ZIP: a `tasks.md` with their
+  details, description, subtasks and comments, and an `assets` folder with their attachments and images, linked from
+  the markdown. The tasks are narrowed by status, the unfinished ones to begin with, and every task listed is ticked:
+  pick every status to take the whole project, to size up the pending work or hand it to an assistant. Offered to users who can configure Finisterre. **Needs PHP's `zip`
+  extension.**
 
 ## 4.20.1 - 2026-12-05
 

@@ -9,6 +9,7 @@ use Arzcode\Finisterre\Commands\PrivatizeAttachmentsCommand;
 use Arzcode\Finisterre\Commands\ResetSequencesCommand;
 use Arzcode\Finisterre\Commands\UninstallCommand;
 use Arzcode\Finisterre\Commands\UpdateCommand;
+use Arzcode\Finisterre\Controllers\ExportDownloadController;
 use Arzcode\Finisterre\Controllers\FilamentRouteController;
 use Arzcode\Finisterre\Controllers\ResendInboundController;
 use Arzcode\Finisterre\Controllers\SharedFileController;
@@ -712,6 +713,9 @@ class FinisterreServiceProvider extends PackageServiceProvider
 
         // The signed links to a task's files that "Copy as markdown" hands out.
         SharedFileController::register();
+
+        // The one-off link to download a markdown export of several tasks.
+        ExportDownloadController::register();
 
         $this->observeMedia();
         $this->registerBoardCardView();

@@ -162,6 +162,14 @@ return [
     'attachments_max_size'             => 'Archivos permitidos: imágenes, PDF y vídeos. Tamaño máximo: :size por archivo.',
     'related_record'                   => 'Registro relacionado',
 
+    'export_markdown' => [
+        'label'    => 'Exportar como markdown',
+        'help'     => 'Descarga un ZIP con las tareas elegidas en un archivo tasks.md, con sus subtareas y comentarios, y una carpeta assets con sus adjuntos e imágenes. Elige los estados para listar sus tareas, todas marcadas; las archivadas no aparecen.',
+        'statuses' => 'Estados',
+        'tasks'    => 'Tareas',
+        'submit'   => 'Descargar ZIP',
+        'intro'    => ':count tareas exportadas el :date',
+    ],
     'copy_markdown' => [
         'label'       => 'Copiar como markdown',
         'copied'      => 'Tarea copiada como markdown',
