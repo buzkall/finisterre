@@ -114,6 +114,33 @@
                 {{ __('finisterre::finisterre.subtasks.add') }}
             </x-filament::button>
         </div>
+    @endif
 
+    {{-- A pause on the assignee's checklist emails while somebody reworks the list. Shown while it
+         lasts even to whoever cannot start one, so it can be lifted after the assignee changes. --}}
+    @if ($canManage && ($mutedUntil = $this->mutedUntil()))
+        <x-filament::link
+            tag="button"
+            color="warning"
+            size="sm"
+            icon="heroicon-o-bell-slash"
+            wire:click="unmute"
+            wire:loading.attr="disabled"
+            :tooltip="__('finisterre::finisterre.subtasks.unmute_tooltip')"
+        >
+            {{ __('finisterre::finisterre.subtasks.muted_until', ['time' => $mutedUntil->format('H:i')]) }}
+        </x-filament::link>
+    @elseif ($this->canMute())
+        <x-filament::link
+            tag="button"
+            color="gray"
+            size="sm"
+            icon="heroicon-o-bell"
+            wire:click="mute"
+            wire:loading.attr="disabled"
+            :tooltip="__('finisterre::finisterre.subtasks.mute_tooltip')"
+        >
+            {{ __('finisterre::finisterre.subtasks.mute', ['minutes' => \Arzcode\Finisterre\Support\SubtaskNotificationsMute::minutes()]) }}
+        </x-filament::link>
     @endif
 </div>

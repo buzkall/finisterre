@@ -8,6 +8,7 @@ use Arzcode\Finisterre\Notifications\SubtaskChangesNotification;
 use Arzcode\Finisterre\Notifications\TaskNotification;
 use Arzcode\Finisterre\Observers\FinisterreTaskObserver;
 use Arzcode\Finisterre\Policies\FinisterreTaskPolicy;
+use Arzcode\Finisterre\Support\SubtaskNotificationsMute;
 use Filament\Notifications\DatabaseNotification;
 use Illuminate\Bus\UniqueLock;
 use Illuminate\Database\Schema\Blueprint;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema as DbSchema;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Workbench\App\Models\User;
 
 beforeEach(function() {
@@ -557,4 +559,123 @@ it('says one more change in the singular', function() {
     }
 
     expect(panelNotificationBody($this->task))->toContain('and 1 more change<');
+});
+
+// ----------------------------------------------------------------------- mute
+
+it('opens no window while the task is muted', function() {
+    $component = subtaskChecklist($this->task);
+    $component->mute();
+
+    addSubtask($component, 'Quietly');
+
+    Queue::assertNothingPushed();
+});
+
+it('drops a digest whose window was open when the task was muted', function() {
+    $component = subtaskChecklist($this->task);
+    addSubtask($component, 'Before the mute');
+    $component->mute();
+    addSubtask($component, 'During the mute');
+
+    Notification::fake();
+    queuedDigest()->handle();
+
+    Notification::assertNothingSent();
+});
+
+it('notifies again once the task is unmuted', function() {
+    $component = subtaskChecklist($this->task);
+    $component->mute();
+    addSubtask($component, 'Muted');
+    $component->unmute();
+
+    addSubtask($component, 'Heard');
+
+    expect(digestEntries($this->task))->toBe(['Added: Heard']);
+});
+
+it('lifts the mute on its own after the configured minutes', function() {
+    config(['finisterre.subtasks.mute_minutes' => 10]);
+
+    subtaskChecklist($this->task)->mute();
+    $until = SubtaskNotificationsMute::until($this->task->id);
+    expect($until?->diffInMinutes(now()->addMinutes(10)))->toBeLessThan(1);
+
+    $this->travel(11)->minutes();
+
+    expect(SubtaskNotificationsMute::isMuted($this->task->id))->toBeFalse();
+});
+
+it('mutes only the task it was asked for', function() {
+    $other = FinisterreTask::factory()->create(['assignee_id' => $this->assignee->id]);
+    app()->forgetScopedInstances();
+
+    subtaskChecklist($this->task)->mute();
+    addSubtask(subtaskChecklist($other), 'Elsewhere');
+
+    Queue::assertPushed(SendSubtaskChangesNotification::class, 1);
+});
+
+it('offers the mute only when an edit would notify somebody', function() {
+    expect(subtaskChecklist($this->task)->canMute())->toBeTrue();
+
+    $this->actingAs($this->assignee);
+    expect(subtaskChecklist($this->task)->canMute())->toBeFalse();
+
+    $this->actingAs($this->editor);
+    config(['finisterre.subtasks.notify' => false]);
+    expect(subtaskChecklist($this->task)->canMute())->toBeFalse();
+
+    config(['finisterre.subtasks.notify' => true]);
+    $this->task->forceFill(['assignee_id' => null])->save();
+    expect(subtaskChecklist($this->task)->canMute())->toBeFalse();
+});
+
+it('refuses to mute a task nobody would be notified about', function() {
+    $this->actingAs($this->assignee);
+
+    subtaskChecklist($this->task)->mute();
+})->throws(HttpException::class);
+
+it('drops the digest when the mute was lifted before it ran', function() {
+    $component = subtaskChecklist($this->task);
+    addSubtask($component, 'Before the mute');
+    $this->travel(1)->seconds();
+    $component->mute();
+    addSubtask($component, 'During the mute');
+    $component->unmute();
+
+    Notification::fake();
+    queuedDigest()->handle();
+
+    Notification::assertNothingSent();
+});
+
+it('drops the digest when the mute ran out before it ran', function() {
+    config(['finisterre.subtasks.mute_minutes' => 1]);
+
+    $component = subtaskChecklist($this->task);
+    addSubtask($component, 'Before the mute');
+    $this->travel(1)->seconds();
+    $component->mute();
+    addSubtask($component, 'During the mute');
+
+    $this->travel(5)->minutes();
+
+    Notification::fake();
+    queuedDigest()->handle();
+
+    Notification::assertNothingSent();
+});
+
+it('sends a digest whose window opened after an earlier mute ended', function() {
+    $component = subtaskChecklist($this->task);
+    $component->mute();
+    $component->unmute();
+    $this->travel(1)->seconds();
+
+    addSubtask($component, 'After the mute');
+
+    expect(digestEntries($this->task))->toBe(['Added: After the mute']);
 });

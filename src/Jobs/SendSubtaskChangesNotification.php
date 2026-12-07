@@ -5,6 +5,7 @@ namespace Arzcode\Finisterre\Jobs;
 use Arzcode\Finisterre\Enums\SubtaskChangeActionEnum;
 use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Notifications\SubtaskChangesNotification;
+use Arzcode\Finisterre\Support\SubtaskNotificationsMute;
 use Arzcode\Finisterre\Support\Typed;
 use Arzcode\Finisterre\Support\UserModel;
 use Filament\Actions\Action;
@@ -49,7 +50,17 @@ class SendSubtaskChangesNotification implements ShouldBeUniqueUntilProcessing, S
      *
      * @param  array<int, array{title: string, completed: bool}>  $before  checklist at the start of the window
      */
-    public function __construct(public int $taskId, public array $before = []) {}
+    public function __construct(public int $taskId, public array $before = [])
+    {
+        $this->openedAt = now()->getTimestampMs();
+    }
+
+    /**
+     * When the window opened, in milliseconds: the job is built by the edit that
+     * opens it. A plain property rather than a promoted one, so a job queued by
+     * an earlier version still reads as null instead of failing on access.
+     */
+    public ?int $openedAt = null;
 
     public function uniqueId(): string
     {
@@ -68,6 +79,14 @@ class SendSubtaskChangesNotification implements ShouldBeUniqueUntilProcessing, S
 
     public function handle(): void
     {
+        // Muted after this window opened, even if the mute has been lifted or
+        // has run out since: what changed during it is not to be reported, and
+        // the changes before it go with it rather than arrive as a digest that
+        // only tells half of the story.
+        if (SubtaskNotificationsMute::mutedSince($this->taskId, $this->openedAt ?? 0)) {
+            return;
+        }
+
         $task = FinisterreTask::withoutGlobalScopes()->find($this->taskId);
         $assignee = $task?->assignee;
 

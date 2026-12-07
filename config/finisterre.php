@@ -130,6 +130,11 @@ return [
         // own email; see the README.
         'notify'                     => true,
         'notification_delay_minutes' => 30,
+
+        // How long "Mute notifications" under a checklist lasts. While it does,
+        // no digest is sent for the task's checklist, not even one whose window
+        // opened before the mute.
+        'mute_minutes' => 60,
     ],
 
     'comments' => [

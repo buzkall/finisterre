@@ -2,6 +2,13 @@
 
 All notable changes to `finisterre` will be documented in this file.
 
+## 4.21.0 - 2026-12-07
+
+- A "Mute notifications" link under a task's subtasks stops the assignee from being emailed about checklist
+  changes for an hour (`finisterre.subtasks.mute_minutes`), so a checklist can be reworked without a digest of every
+  step. A digest already waiting for that task is dropped too, and lifting the mute early does not bring the muted
+  changes back. The link shows until when the mute lasts, and clicking it again lifts it.
+
 ## 4.20.1 - 2026-12-05
 
 - On a phone the buttons at the top of the board show only their icons, so they fit in one row.

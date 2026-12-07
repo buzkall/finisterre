@@ -373,6 +373,7 @@ Both settings live on the settings page, and in `config/finisterre.php`:
 'subtasks' => [
     'notify'                     => true,
     'notification_delay_minutes' => 5,
+    'mute_minutes'               => 60,
 ],
 ```
 
@@ -393,6 +394,19 @@ diff covers the whole checklist, so an edit the assignee makes themselves during
 is reported to them along with the rest. And seeders or bulk imports that create subtasks
 would otherwise trigger digests — set `finisterre.subtasks.notify` to `false`, or wrap the
 import in `FinisterreSubtask::withoutEvents(fn () => ...)`.
+
+### Muting a checklist
+
+To rework a checklist without the assignee hearing about every step, click **Mute notifications** under
+the subtasks. For `mute_minutes` (one hour by default, config only) no digest is sent for that task,
+whoever edits it. A digest that was already waiting is dropped as well, so recent changes that had not
+been notified yet go with it, and lifting the mute early does not bring the muted changes back: the next
+edit after the mute starts a new window from the checklist as it stands then. The link shows until
+when the mute lasts, and clicking it again lifts it. It is only offered when an edit would notify
+somebody, so not to the assignee on their own task.
+
+The mute is kept in the default cache store, so the web servers and the queue workers have to share
+it, as the grouping above already requires.
 
 ## Reply by email
 
