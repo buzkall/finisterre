@@ -30,6 +30,7 @@ use Arzcode\Finisterre\Support\PackageMigrations;
 use Arzcode\Finisterre\Support\PanelProviders;
 use Arzcode\Finisterre\Support\SettingsConfig;
 use Arzcode\Finisterre\Support\TaskFollowers;
+use Arzcode\Finisterre\Support\TextSearch;
 use Arzcode\Finisterre\Support\Typed;
 use Arzcode\Finisterre\Traits\FinisterreUserTrait;
 use Carbon\Carbon;
@@ -686,6 +687,7 @@ class FinisterreServiceProvider extends PackageServiceProvider
         Event::listen(MigrationsEnded::class, function(): void {
             ColumnExists::forget();
             TaskFollowers::forgetTable();
+            TextSearch::forget();
         });
 
         // Let the database settings override the config-file defaults.

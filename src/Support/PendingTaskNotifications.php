@@ -73,6 +73,30 @@ class PendingTaskNotifications
     }
 
     /**
+     * Runs the work, then sends the notifications it queued right away instead of after
+     * the response: for work done as another user (a sync acting as them), so that user
+     * is the one left out. Tasks already pending before keep waiting for the response,
+     * and the deferred callbacks of the ones sent find nothing left to send.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public function sendingNow(callable $work): mixed
+    {
+        $pending = array_keys($this->entries);
+
+        try {
+            return $work();
+        } finally {
+            foreach (array_diff(array_keys($this->entries), $pending) as $key) {
+                $this->send((string)$key);
+            }
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $changes
      * @param  array<mixed>  $recipients
      */

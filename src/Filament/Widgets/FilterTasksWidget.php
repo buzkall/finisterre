@@ -6,6 +6,9 @@ use Arzcode\Finisterre\Models\FinisterreTag;
 use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Support\Typed;
 use Arzcode\Finisterre\Support\UserModel;
+use Filament\Actions\Action;
+use Filament\Actions\Concerns\InteractsWithActions;
+use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -13,14 +16,16 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\Url;
 
 /**
  * @property-read Schema $form
  */
-class FilterTasksWidget extends Widget implements HasForms
+class FilterTasksWidget extends Widget implements HasActions, HasForms
 {
+    use InteractsWithActions;
     use InteractsWithForms;
 
     protected string $view = 'finisterre::widgets.filter-tasks-widget';
@@ -93,6 +98,17 @@ class FilterTasksWidget extends Widget implements HasForms
                         ->placeholder(__('finisterre::finisterre.filter.text_description'))
                         ->live(debounce: 500)
                         ->afterStateUpdated(fn() => $this->dispatchFilters())
+                        ->suffixAction(
+                            Action::make('clearFilterText')
+                                ->label(__('finisterre::finisterre.filter.clear_text'))
+                                ->icon(Heroicon::XMark)
+                                ->color('gray')
+                                ->visible(fn(): bool => filled($this->filter_text))
+                                ->action(function(): void {
+                                    $this->filter_text = null;
+                                    $this->dispatchFilters();
+                                })
+                        )
                         ->columnSpan(1),
 
                     Select::make('filter_tags')

@@ -4,6 +4,7 @@ use Arzcode\Finisterre\Enums\TaskStatusEnum;
 use Arzcode\Finisterre\Filament\Pages\TasksKanbanBoard;
 use Arzcode\Finisterre\Filament\Widgets\FilterTasksWidget;
 use Arzcode\Finisterre\Models\FinisterreTask;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Workbench\App\Models\User;
@@ -98,6 +99,18 @@ it('ignores the changes toggle when it comes back as the string "false"', functi
     Livewire::withQueryParams(['taskFilters' => ['filter_with_changes' => 'false']])
         ->test(TasksKanbanBoard::class)
         ->assertSee($task->title);
+});
+
+it('clears the search text from the cross inside the input, shown only while there is text', function() {
+    Livewire::test(FilterTasksWidget::class)
+        ->assertActionHidden(TestAction::make('clearFilterText')->schemaComponent('filter_text'))
+        ->set('filter_text', 'boiler')
+        ->assertActionVisible(TestAction::make('clearFilterText')->schemaComponent('filter_text'))
+        ->callAction(TestAction::make('clearFilterText')->schemaComponent('filter_text'))
+        ->assertSet('filter_text', null)
+        ->assertDispatched('filtersUpdated');
+
+    expect(session('finisterre.filters.filter_text'))->toBeNull();
 });
 
 it('resets the changes toggle with the other filters', function() {

@@ -110,6 +110,7 @@ return [
         'cta'              => 'Filtrar',
         'text'             => 'Text',
         'clear'            => 'Netejar filtres',
+        'clear_text'       => 'Esborrar text',
         'assignee'         => 'Assignada a',
         'text_description' => 'Cerca al títol o descripció',
         'show_archived'    => 'Mostrar arxivades',

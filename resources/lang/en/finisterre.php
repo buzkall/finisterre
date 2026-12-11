@@ -110,6 +110,7 @@ return [
         'cta'              => 'Filter',
         'text'             => 'Text',
         'clear'            => 'Clear filters',
+        'clear_text'       => 'Clear text',
         'assignee'         => 'Assignee',
         'text_description' => 'Search by title and description',
         'show_archived'    => 'Show archived',

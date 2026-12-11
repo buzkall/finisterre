@@ -15,6 +15,7 @@ use Arzcode\Finisterre\Observers\FinisterreTaskObserver;
 use Arzcode\Finisterre\Support\PanelLabel;
 use Arzcode\Finisterre\Support\PendingUpgrade;
 use Arzcode\Finisterre\Support\TaskFollowers;
+use Arzcode\Finisterre\Support\TextSearch;
 use Arzcode\Finisterre\Support\Typed;
 use Arzcode\Finisterre\Support\UserAvatar;
 use Arzcode\Finisterre\Support\UserModel;
@@ -380,9 +381,7 @@ class TasksKanbanBoard extends BoardPage
             )
             ->when(
                 $this->taskFilters['filter_text'] ?? null,
-                fn($query, $text) => $query->where(fn($query) => $query
-                    ->where('title', 'like', '%' . Typed::string($text) . '%')
-                    ->orWhere('description', 'like', '%' . Typed::string($text) . '%'))
+                fn($query, $text) => TextSearch::apply($query, Typed::string($text), ['title', 'description'])
             )
             ->when(
                 $this->taskFilters['filter_assignee'] ?? null,
