@@ -65,10 +65,10 @@ class ReportIssueAction extends Action
                 $task = new FinisterreTask([
                     'title' => $data['title'],
                     // A plain text area: its text is HTML-escaped, since the description is shown as HTML.
-                    'description'  => SafeHtml::fromPlainText(Typed::string($data['description'])),
-                    'priority'     => TaskPriorityEnum::Medium,
-                    'order_column' => 0,
-                    // status, creator_id and assignee_id (fallback) are set by FinisterreTaskObserver
+                    'description' => SafeHtml::fromPlainText(Typed::string($data['description'])),
+                    'priority'    => TaskPriorityEnum::Medium,
+                    // status, creator_id, assignee_id (fallback) and the position at the top
+                    // of its column are set by FinisterreTaskObserver
                 ]);
 
                 if ($record instanceof FinisterreReportable) {

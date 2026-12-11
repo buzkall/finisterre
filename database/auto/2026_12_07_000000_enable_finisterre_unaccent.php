@@ -13,7 +13,8 @@ return new class extends Migration
      * On PostgreSQL the task search ignores accents through the unaccent extension.
      * Creating it needs a role allowed to (the database owner can, since unaccent is
      * a trusted extension from PostgreSQL 13), so a role that can't is told why,
-     * and the search keeps ignoring only the case.
+     * and the search keeps ignoring only the case. There is no down(): other code in
+     * the database may use the extension, so a rollback leaves it in place.
      */
     public function up(): void
     {
@@ -23,15 +24,12 @@ return new class extends Migration
 
         try {
             DB::statement('CREATE EXTENSION IF NOT EXISTS unaccent');
-        } catch (Throwable $exception) {
+        } catch (Throwable $throwable) {
             logger()->warning('Finisterre could not create the unaccent extension, so the task search will not ignore accents. Run `CREATE EXTENSION unaccent` as a superuser to turn it on.', [
-                'exception' => $exception->getMessage(),
+                'exception' => $throwable->getMessage(),
             ]);
         }
 
         TextSearch::forget();
     }
-
-    // Other code in the database may use the extension, so it is left in place.
-    public function down(): void {}
 };

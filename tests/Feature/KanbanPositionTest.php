@@ -170,3 +170,34 @@ it('leaves the position alone when a task is set to a status other than done', f
     expect($moved->refresh()->order_column)->toBe(30)
         ->and($first->refresh()->order_column)->toBe(10);
 });
+
+it('puts a new task first in its column', function() {
+    $first = makeTask(TaskStatusEnum::Open, 10, '2020-01-01 00:00:00');
+    $other = makeTask(TaskStatusEnum::Doing, 5, '2020-01-02 00:00:00');
+
+    $task = FinisterreTask::create(['title' => 'New', 'priority' => TaskPriorityEnum::Medium]);
+
+    expect($task->order_column)->toBe(9)
+        ->and($task->isDirty('order_column'))->toBeFalse()
+        ->and($task->refresh()->order_column)->toBe(9)
+        ->and($first->refresh()->order_column)->toBe(10)
+        ->and($first->updated_at->toDateTimeString())->toBe('2020-01-01 00:00:00')
+        ->and($other->refresh()->order_column)->toBe(5);
+});
+
+it('renumbers the column when a new task finds no room above its first task', function() {
+    $first = makeTask(TaskStatusEnum::Open, 0, '2020-01-01 00:00:00');
+
+    $task = FinisterreTask::create(['title' => 'New', 'priority' => TaskPriorityEnum::Medium]);
+
+    expect($task->refresh()->order_column)->toBe(10)
+        ->and($first->refresh()->order_column)->toBe(20);
+});
+
+it('keeps the position a new task is created with', function() {
+    makeTask(TaskStatusEnum::Open, 10, '2020-01-01 00:00:00');
+
+    $task = FinisterreTask::create(['title' => 'New', 'priority' => TaskPriorityEnum::Medium, 'order_column' => 50]);
+
+    expect($task->refresh()->order_column)->toBe(50);
+});

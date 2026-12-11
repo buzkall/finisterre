@@ -2,6 +2,11 @@
 
 All notable changes to `finisterre` will be documented in this file.
 
+## 4.21.1 - 2026-12-11
+
+- A new task shows first in its column on the board, instead of wherever its empty position happened to sort. Issues
+  reported with the report action go first too. A task created with a position of its own keeps it.
+
 ## 4.21.0 - 2026-12-07
 
 - A "Mute notifications" link under a task's subtasks stops the assignee from being emailed about checklist

@@ -47,6 +47,12 @@ class FinisterreTaskObserver
         }
 
         $task->follow([$task->creator_id, $task->assignee_id]);
+
+        // A new task goes first in its column, where whoever created it expects to see
+        // it. A position given on purpose (a host application placing it) is kept.
+        if (! self::$repositioning && $task->order_column === null) {
+            $this->moveToTopOfColumn($task);
+        }
     }
 
     public function updating(FinisterreTask $task): void

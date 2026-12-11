@@ -49,6 +49,7 @@ use Throwable;
  * @property ?Carbon $completed_at
  * @property ?int $creator_id
  * @property ?int $assignee_id
+ * @property ?int $order_column
  * @property ?int $cover_media_id
  * @property ?list<string> $editor_files
  * @property ?Model $subject
