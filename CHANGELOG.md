@@ -2,8 +2,13 @@
 
 All notable changes to `finisterre` will be documented in this file.
 
-## 4.21.1 - 2026-12-11
+## 4.22.0 - 2026-12-11
 
+- The board's text search finds tasks whose title or description contains every word typed, in any order, instead of
+  the exact phrase. On PostgreSQL it ignores accents too, so "cafe" finds "Café": this needs the `unaccent`
+  extension, which a migration creates. **Run `php artisan migrate`.** When the database role is not allowed to create
+  it, the migration logs a warning saying how to turn it on, and the search keeps ignoring only the case.
+- The text search field has a button to clear it.
 - A new task shows first in its column on the board, instead of wherever its empty position happened to sort. Issues
   reported with the report action go first too. A task created with a position of its own keeps it.
 
