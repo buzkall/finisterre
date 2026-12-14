@@ -1,6 +1,7 @@
 <?php
 
 use Arzcode\Finisterre\Filament\Livewire\FinisterreCommentsComponent;
+use Arzcode\Finisterre\Filament\Livewire\FinisterreSubtasksComponent;
 use Arzcode\Finisterre\Filament\Pages\TasksKanbanBoard;
 use Arzcode\Finisterre\Filament\Resources\FinisterreTask\Pages\EditFinisterreTask;
 use Arzcode\Finisterre\Filament\Resources\FinisterreTask\Pages\ViewFinisterreTask;
@@ -8,6 +9,7 @@ use Arzcode\Finisterre\Filament\Resources\FinisterreTaskResource;
 use Arzcode\Finisterre\FinisterrePlugin;
 use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Notifications\TaskCommentNotification;
+use Arzcode\Finisterre\Support\TaskAccess;
 use Arzcode\Finisterre\Support\TaskFollowers;
 use Arzcode\Finisterre\Support\UserModel;
 use Arzcode\Finisterre\Tests\Support\AvatarUser;
@@ -251,6 +253,112 @@ describe('what a follower who cannot see all tasks gets', function() {
             ->assertSchemaComponentHidden('quick_actions');
 
         Livewire::test(EditFinisterreTask::class, ['record' => $task->getKey()])->assertForbidden();
+    });
+
+    it('shows them the subtasks of a followed task, to read only', function(bool $ownTasks) {
+        $task = followedTask();
+        $task->follow($this->user);
+        $subtask = $task->subtasks()->create(['title' => 'Write the copy', 'order_column' => 10]);
+
+        restrictTasks(ownTasks: $ownTasks);
+
+        Livewire::test(ViewFinisterreTask::class, ['record' => $task->getKey()])
+            ->assertSchemaComponentVisible('subtasks')
+            ->assertSeeLivewire(FinisterreSubtasksComponent::class);
+
+        $rowKey = FinisterreSubtasksComponent::rowKey($subtask->id);
+
+        Livewire::test(FinisterreSubtasksComponent::class, ['record' => $task])
+            ->assertSet("subtasks.{$rowKey}.title", 'Write the copy')
+            ->assertDontSeeHtml('wire:click="add"')
+            ->assertDontSeeHtml('x-sortable-handle')
+            ->call('delete', $rowKey)
+            ->assertForbidden();
+
+        expect($task->subtasks()->count())->toBe(1);
+    })->with(['no task permission' => false, 'reporter' => true]);
+
+    it('lets a reporter manage the subtasks of the task assigned to them', function() {
+        $task = followedTask(['assignee_id' => $this->user->id]);
+
+        restrictTasks(ownTasks: true);
+
+        // Without subtasks the panel waits for its badge.
+        Livewire::test(ViewFinisterreTask::class, ['record' => $task->getKey()])
+            ->assertSchemaComponentHidden('subtasks')
+            ->callAction(TestAction::make('quick_subtasks')->schemaComponent('quick_actions'))
+            ->assertSchemaComponentVisible('subtasks');
+
+        Livewire::test(EditFinisterreTask::class, ['record' => $task->getKey()])
+            ->assertSeeLivewire(FinisterreSubtasksComponent::class);
+
+        Livewire::test(FinisterreSubtasksComponent::class, ['record' => $task])
+            ->set('newTitle', 'Write the copy')
+            ->call('add')
+            ->assertOk();
+
+        expect($task->subtasks()->pluck('title')->all())->toBe(['Write the copy']);
+    });
+
+    it('lets followers manage the subtasks when the host turns it on', function(bool $ownTasks) {
+        $task = followedTask();
+        $task->follow($this->user);
+        $unrelated = followedTask();
+
+        restrictTasks(ownTasks: $ownTasks);
+        FinisterrePlugin::get()->followersCanManageSubtasks();
+
+        // They have no badge to bring the panel up with, so it is there from the start.
+        Livewire::test(ViewFinisterreTask::class, ['record' => $task->getKey()])
+            ->assertSchemaComponentHidden('quick_actions')
+            ->assertSchemaComponentVisible('subtasks');
+
+        $component = Livewire::test(FinisterreSubtasksComponent::class, ['record' => $task])
+            ->set('newTitle', 'Write the copy')
+            ->call('add')
+            ->assertOk();
+
+        $subtask = $task->subtasks()->sole();
+        $component->set('subtasks.' . FinisterreSubtasksComponent::rowKey($subtask->id) . '.completed', true)->assertOk();
+
+        expect($subtask->refresh()->completed)->toBeTrue()
+            ->and(Gate::allows('update', $task))->toBeFalse()
+            ->and(TaskAccess::canManageSubtasks($this->user, $unrelated))->toBeFalse();
+    })->with(['no task permission' => false, 'reporter' => true]);
+
+    it('asks the closure whether followers manage the subtasks', function(bool $allowed) {
+        $task = followedTask();
+        $task->follow($this->user);
+
+        restrictTasks();
+        FinisterrePlugin::get()->followersCanManageSubtasks(fn(): bool => $allowed);
+
+        expect(TaskAccess::canManageSubtasks($this->user, $task))->toBe($allowed)
+            ->and(TaskAccess::canManageSubtasks(null, $task))->toBeFalse();
+    })->with([true, false]);
+
+    it('keeps the subtasks of the task a reporter created read-only', function() {
+        $task = followedTask(['creator_id' => $this->user->id]);
+
+        restrictTasks(ownTasks: true);
+
+        expect(Gate::allows('update', $task))->toBeTrue()
+            ->and(TaskAccess::canManageSubtasks($this->user, $task))->toBeFalse();
+
+        Livewire::test(EditFinisterreTask::class, ['record' => $task->getKey()])
+            ->assertDontSeeLivewire(FinisterreSubtasksComponent::class);
+    });
+
+    it('keeps the subtasks from a reporter who stopped following the task they created', function() {
+        $task = followedTask(['creator_id' => $this->user->id]);
+        $task->subtasks()->create(['title' => 'Write the copy', 'order_column' => 10]);
+        $task->unfollow($this->user);
+
+        restrictTasks(ownTasks: true);
+
+        Livewire::test(ViewFinisterreTask::class, ['record' => $task->getKey()])
+            ->assertOk()
+            ->assertSchemaComponentHidden('subtasks');
     });
 
     it('lets them edit the task assigned to them', function() {

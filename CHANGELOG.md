@@ -2,6 +2,14 @@
 
 All notable changes to `finisterre` will be documented in this file.
 
+## 4.23.0 - 2026-12-14
+
+- Users limited by `userCanViewOnlyTheirTasks()` see the subtasks of the tasks they follow on the task page, to read
+  only. The panel was hidden from them even when they followed the task.
+- Whoever a task is assigned to can manage its subtasks, also when they are limited by `userCanViewOnlyTheirTasks()`.
+- `FinisterrePlugin::make()->followersCanManageSubtasks()` lets the followers of a task manage its subtasks too. It is
+  off by default and takes a boolean or a closure.
+
 ## 4.22.0 - 2026-12-11
 
 - The board's text search finds tasks whose title or description contains every word typed, in any order, instead of

@@ -12,8 +12,10 @@ use Arzcode\Finisterre\Filament\Resources\FinisterreTask\Pages\ViewFinisterreTas
 use Arzcode\Finisterre\FinisterrePlugin;
 use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Support\AttachmentsDisk;
+use Arzcode\Finisterre\Support\TaskAccess;
 use Arzcode\Finisterre\Support\TaskFollowers;
 use Arzcode\Finisterre\Support\Typed;
+use Arzcode\Finisterre\Support\UserModel;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\DatePicker;
@@ -123,6 +125,7 @@ class Infolist
 
                 // Brought up and put away by the subtasks badge of the strip, so a
                 // task without subtasks does not carry an empty panel around.
+                // Reporters get it on the tasks they follow or manage the checklist of.
                 Section::make(__('finisterre::finisterre.subtasks.label'))
                     ->key('subtasks')
                     ->icon(Heroicon::OutlinedCheckCircle)
@@ -130,7 +133,10 @@ class Infolist
                     ->schema([
                         Livewire::make(FinisterreSubtasksComponent::class)->key('finisterre-subtasks'),
                     ])
-                    ->visible(fn(ViewFinisterreTask $livewire): bool => $livewire->showSubtasks && ! $userIsReporterOnly),
+                    ->visible(fn(FinisterreTask $record, ViewFinisterreTask $livewire): bool => $livewire->showSubtasks
+                        && (! $userIsReporterOnly
+                            || TaskFollowers::follows($record, UserModel::authId())
+                            || TaskAccess::canManageSubtasks(auth()->user(), $record))),
 
                 TextEntry::make('subject')
                     ->label(__('finisterre::finisterre.related_record'))
@@ -143,7 +149,8 @@ class Infolist
      * One badge per value. Status, priority and assignee change with a single
      * click from a dropdown; followers, tags, due date and attachments open a
      * one-field modal, and the subtasks badge shows or hides their panel.
-     * Reporters keep what the form allowed them: status, priority and tags.
+     * Reporters keep what the form allowed them: status, priority and tags, and
+     * the subtasks when they may manage them.
      *
      * @return array<Action|ActionGroup>
      */
@@ -285,7 +292,8 @@ class Infolist
                 ))
                 ->tooltip(__('finisterre::finisterre.subtasks.label'))
                 ->action(fn(ViewFinisterreTask $livewire) => $livewire->toggleSubtasks())
-                ->hidden($userIsReporterOnly),
+                ->hidden(fn(FinisterreTask $record): bool => $userIsReporterOnly
+                    && ! TaskAccess::canManageSubtasks(auth()->user(), $record)),
         ];
     }
 

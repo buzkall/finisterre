@@ -7,6 +7,7 @@ use Arzcode\Finisterre\Filament\Resources\FinisterreTaskResource;
 use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Support\AttachmentsDisk;
 use Arzcode\Finisterre\Support\EditorFiles;
+use Arzcode\Finisterre\Support\TaskAccess;
 use Arzcode\Finisterre\Support\UserModel;
 use Closure;
 use Filament\Actions\EditAction;
@@ -33,7 +34,8 @@ class ViewFinisterreTask extends ViewRecord
 
     /**
      * The subtasks panel is on show when the task has subtasks, and out of the way
-     * when it has none until its badge is clicked.
+     * when it has none until its badge is clicked. Somebody who manages the subtasks
+     * but may not edit the task has no badge to click, so for them it is always there.
      */
     public bool $showSubtasks = false;
 
@@ -41,7 +43,10 @@ class ViewFinisterreTask extends ViewRecord
     {
         parent::mount($record);
 
-        $this->showSubtasks = $this->record->subtasks->isNotEmpty();
+        $user = auth()->user();
+
+        $this->showSubtasks = $this->record->subtasks->isNotEmpty()
+            || (! ($user?->can('update', $this->record) ?? false) && TaskAccess::canManageSubtasks($user, $this->record));
 
         $this->clearTaskChangeIndicator();
     }

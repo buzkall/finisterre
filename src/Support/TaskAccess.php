@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Throwable;
 
 /**
@@ -133,6 +134,31 @@ class TaskAccess
     public static function canUpdate(Authenticatable $user, FinisterreTask $task): bool
     {
         return ! self::isRestricted() || self::created($user, $task) || self::assigned($user, $task);
+    }
+
+    /**
+     * The checklist is for whoever works the task: those who may edit it, except the
+     * users limited to their own tasks, who only file them unless the task is assigned
+     * to them. The host can open it to the followers too.
+     */
+    public static function canManageSubtasks(?Authenticatable $user, FinisterreTask $task): bool
+    {
+        if (! $user instanceof Authenticatable) {
+            return false;
+        }
+
+        $gate = Gate::forUser($user);
+
+        if ((! self::ownsCreatedTasks() || self::assigned($user, $task)) && $gate->allows('update', $task)) {
+            return true;
+        }
+
+        $plugin = self::plugin();
+
+        return $plugin instanceof FinisterrePlugin
+            && self::safely($plugin->canManageFollowedSubtasks(...))
+            && TaskFollowers::follows($task, $user->getAuthIdentifier())
+            && $gate->allows('view', $task);
     }
 
     protected static function assigned(Authenticatable $user, FinisterreTask $task): bool

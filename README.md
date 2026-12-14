@@ -222,10 +222,19 @@ board, the followers of a task are tucked in behind the assignee's avatar on its
 
 Following is also how a task is shown to somebody who cannot see all tasks. A follower outside
 `userCanViewAllTasks()` finds the task in the task list and can open it, read it and comment, but not edit it: no quick
-actions, no edit page, no archiving. Users limited by `userCanViewOnlyTheirTasks()` keep full access to the tasks they
-created and get this read-and-comment access to the ones they follow. Whoever a task is assigned to keeps editing it,
-whatever they can see otherwise. Adding followers is for whoever may edit the task. A reply by email is held to the same
+actions, no edit page, no archiving, and the subtasks are read-only. Users limited by `userCanViewOnlyTheirTasks()` keep
+full access to the tasks they created, except for the subtasks, which they only read, and get this read-and-comment
+access to the ones they follow. Whoever a task is assigned to keeps editing it, subtasks included, whatever they can see
+otherwise. Adding followers is for whoever may edit the task. A reply by email is held to the same
 rules: somebody who cannot see all tasks only comments by email on a task they follow.
+
+To let followers work on the checklist as well (tick, add, rename, reorder and delete subtasks), turn it on. It takes a
+closure too, to open it to some of them only:
+
+```php
+FinisterrePlugin::make()
+    ->followersCanManageSubtasks(),
+```
 
 Any active user can be made a follower. If your users table also holds people who should never be offered (customers,
 students), narrow it:

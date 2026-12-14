@@ -21,6 +21,7 @@ class FinisterrePlugin implements Plugin
     protected bool|Closure $canViewOnlyTheirTasks = false;
     protected bool|Closure $canScheduleComments = true;
     protected bool|Closure $canConfigureFinisterre = false;
+    protected bool|Closure $canManageFollowedSubtasks = false;
     protected ?Closure $modifyFollowersQueryUsing = null;
 
     public function getId(): string
@@ -74,6 +75,22 @@ class FinisterrePlugin implements Plugin
     public function canConfigure(): bool
     {
         return $this->evaluate($this->canConfigureFinisterre);
+    }
+
+    /**
+     * Let the followers of a task tick, add, rename, reorder and delete its
+     * subtasks. Without it, somebody who only follows a task reads them.
+     */
+    public function followersCanManageSubtasks(bool|Closure $condition = true): static
+    {
+        $this->canManageFollowedSubtasks = $condition;
+
+        return $this;
+    }
+
+    public function canManageFollowedSubtasks(): bool
+    {
+        return $this->evaluate($this->canManageFollowedSubtasks);
     }
 
     /**

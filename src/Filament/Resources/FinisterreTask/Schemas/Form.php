@@ -8,6 +8,7 @@ use Arzcode\Finisterre\FinisterrePlugin;
 use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Support\AttachmentsDisk;
 use Arzcode\Finisterre\Support\EditorFiles;
+use Arzcode\Finisterre\Support\TaskAccess;
 use Arzcode\Finisterre\Support\TaskFollowers;
 use Arzcode\Finisterre\Support\Typed;
 use Arzcode\Finisterre\Support\UserModel;
@@ -169,7 +170,8 @@ class Form
                 ])
                 ->columnSpanFull()
                 // Reporters only file tasks; the checklist is for whoever works them.
-                ->visible(! $userIsReporterOnly),
+                ->visible(fn(?FinisterreTask $record): bool => ! $userIsReporterOnly
+                    || ($record?->exists && TaskAccess::canManageSubtasks(auth()->user(), $record))),
         ]);
     }
 

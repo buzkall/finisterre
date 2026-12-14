@@ -2,17 +2,16 @@
 
 namespace Arzcode\Finisterre\Filament\Livewire;
 
-use Arzcode\Finisterre\FinisterrePlugin;
 use Arzcode\Finisterre\Models\FinisterreSubtask;
 use Arzcode\Finisterre\Models\FinisterreTask;
 use Arzcode\Finisterre\Observers\FinisterreSubtaskObserver;
 use Arzcode\Finisterre\Support\SubtaskNotificationsMute;
+use Arzcode\Finisterre\Support\TaskAccess;
 use Arzcode\Finisterre\Support\Typed;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
-use Throwable;
 
 /**
  * Subtask checklist with instant persistence: every tick, rename, delete and
@@ -51,22 +50,8 @@ class FinisterreSubtasksComponent extends Component
 
     public function canManage(): bool
     {
-        if (! $this->record instanceof FinisterreTask) {
-            return false;
-        }
-
-        // Reporters only file tasks; the checklist is for whoever works them.
-        // Resolved defensively: FinisterrePlugin::get() needs a booted panel,
-        // and this also runs from tests and queued contexts where none exists.
-        try {
-            if (FinisterrePlugin::get()->canViewOnlyTheirTasks()) {
-                return false;
-            }
-        } catch (Throwable) {
-            // No panel — fall through to the policy check below.
-        }
-
-        return auth()->user()?->can('update', $this->record) ?? false;
+        return $this->record instanceof FinisterreTask
+            && TaskAccess::canManageSubtasks(auth()->user(), $this->record);
     }
 
     public function add(): void
