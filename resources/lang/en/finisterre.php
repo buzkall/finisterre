@@ -112,7 +112,7 @@ return [
         'clear'            => 'Clear filters',
         'clear_text'       => 'Clear text',
         'assignee'         => 'Assignee',
-        'text_description' => 'Search by title and description',
+        'text_description' => 'Search by title, description and comments',
         'show_archived'    => 'Show archived',
         'with_changes'     => 'Only with changes for me',
         'reset'            => 'Reset filters',

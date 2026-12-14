@@ -4,6 +4,7 @@ use Arzcode\Finisterre\Enums\TaskStatusEnum;
 use Arzcode\Finisterre\Filament\Pages\TasksKanbanBoard;
 use Arzcode\Finisterre\Filament\Widgets\FilterTasksWidget;
 use Arzcode\Finisterre\Models\FinisterreTask;
+use Arzcode\Finisterre\Models\FinisterreTaskComment;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -99,6 +100,46 @@ it('ignores the changes toggle when it comes back as the string "false"', functi
     Livewire::withQueryParams(['taskFilters' => ['filter_with_changes' => 'false']])
         ->test(TasksKanbanBoard::class)
         ->assertSee($task->title);
+});
+
+it('searches the comments too, each word in the task or in any of its comments', function() {
+    $commented = FinisterreTask::factory()->create(['title' => 'Boiler check', 'description' => null, 'status' => TaskStatusEnum::Open, 'archived' => false]);
+    $other = FinisterreTask::factory()->create(['title' => 'Boiler invoice', 'description' => null, 'status' => TaskStatusEnum::Open, 'archived' => false]);
+
+    foreach (['<p>Call the <strong>plumber</strong></p>', '<p>Valve replaced</p>'] as $comment) {
+        FinisterreTaskComment::factory()->create(['task_id' => $commented->id, 'comment' => $comment]);
+    }
+
+    Livewire::test(TasksKanbanBoard::class)
+        ->call('updateFilters', ['filter_text' => 'boiler PLUMBER valve'])
+        ->assertSee($commented->title)
+        ->assertDontSee($other->title)
+        ->call('updateFilters', ['filter_text' => 'invoice plumber'])
+        ->assertDontSee($commented->title)
+        ->assertDontSee($other->title);
+});
+
+it('finds a scheduled comment only for its author until it is sent', function() {
+    $author = User::factory()->create();
+    $task = FinisterreTask::factory()->create(['title' => 'Boiler check', 'description' => null, 'status' => TaskStatusEnum::Open, 'archived' => false]);
+    $comment = FinisterreTaskComment::factory()->create([
+        'task_id'       => $task->id,
+        'comment'       => '<p>Surprise</p>',
+        'creator_id'    => $author->id,
+        'scheduled_for' => now()->addDay()
+    ]);
+
+    $search = fn() => Livewire::test(TasksKanbanBoard::class)->call('updateFilters', ['filter_text' => 'surprise']);
+
+    $search()->assertDontSee($task->title);
+
+    $reader = auth()->user();
+    $this->actingAs($author);
+    $search()->assertSee($task->title);
+
+    $this->actingAs($reader);
+    $comment->forceFill(['sent_at' => now()])->saveQuietly();
+    $search()->assertSee($task->title);
 });
 
 it('clears the search text from the cross inside the input, shown only while there is text', function() {

@@ -130,6 +130,17 @@ class FinisterreTask extends Model implements HasMedia
         return $this->hasMany(FinisterreTaskComment::class, 'task_id');
     }
 
+    /**
+     * The comments the signed-in user can read: somebody else's scheduled comment
+     * stays out until it is sent.
+     *
+     * @return HasMany<FinisterreTaskComment, $this>
+     */
+    public function visibleComments(): HasMany
+    {
+        return $this->comments()->visibleTo(UserModel::authId());
+    }
+
     /** @return HasMany<FinisterreSubtask, $this> */
     public function subtasks(): HasMany
     {

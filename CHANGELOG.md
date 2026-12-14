@@ -2,6 +2,13 @@
 
 All notable changes to `finisterre` will be documented in this file.
 
+## 4.24.0 - 2026-12-14
+
+- The board's text search looks in the comments too: each word typed can be in the title, the description or a comment
+  of the task. A scheduled comment is only searched for its author until it is sent.
+- The board's "Create task" button has a plus icon. On a phone, where the header buttons show only their icons, it was
+  an empty green pill.
+
 ## 4.23.0 - 2026-12-14
 
 - Users limited by `userCanViewOnlyTheirTasks()` see the subtasks of the tasks they follow on the task page, to read

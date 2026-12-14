@@ -131,6 +131,7 @@ class TasksKanbanBoard extends BoardPage
         return [
             CreateAction::make()
                 ->label(__('finisterre::finisterre.create_task'))
+                ->icon(Heroicon::Plus)
                 ->url(FinisterreTaskResource::getUrl('create'))
                 ->createAnother(false)
                 ->keyBindings(['mod+b'])
@@ -381,7 +382,9 @@ class TasksKanbanBoard extends BoardPage
             )
             ->when(
                 $this->taskFilters['filter_text'] ?? null,
-                fn($query, $text) => TextSearch::apply($query, Typed::string($text), ['title', 'description'])
+                fn($query, $text) => TextSearch::apply($query, Typed::string($text), ['title', 'description'], [
+                    'visibleComments' => ['comment']
+                ])
             )
             ->when(
                 $this->taskFilters['filter_assignee'] ?? null,

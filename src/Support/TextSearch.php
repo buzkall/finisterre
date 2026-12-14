@@ -6,12 +6,14 @@ use Arzcode\Finisterre\Support\Concerns\ScopedPerRequest;
 use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
 /**
  * A search box's text matched the way people type it: every word has to appear in
- * one of the columns, in any order, ignoring case. On PostgreSQL with the unaccent
- * extension accents are ignored too, so "cafe" finds "Café".
+ * one of the columns (or in a related record, such as a task's comments), in any
+ * order, ignoring case. On PostgreSQL with the unaccent extension accents are ignored
+ * too, so "cafe" finds "Café".
  *
  * Whether the extension is installed is kept in the cache for a day, since it hardly
  * ever changes and every search would otherwise ask the database first, and read once
@@ -28,13 +30,14 @@ class TextSearch
     protected array $unaccent = [];
 
     /**
-     * @template TModel of \Illuminate\Database\Eloquent\Model
+     * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
      * @param  list<literal-string>  $columns  Column names written in the code, never user input
+     * @param  array<string, list<literal-string>>  $relations  Columns searched in the related records, by relation
      * @return Builder<TModel>
      */
-    public static function apply(Builder $query, string $search, array $columns): Builder
+    public static function apply(Builder $query, string $search, array $columns, array $relations = []): Builder
     {
         $unaccent = static::current()->hasUnaccent($query->getConnection());
         $words = preg_split('/\s+/u', trim($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
@@ -43,17 +46,33 @@ class TextSearch
             // the wildcards typed are matched literally
             $pattern = '%' . addcslashes($word, '%_\\') . '%';
 
-            $query->where(function(Builder $query) use ($columns, $pattern, $unaccent): void {
-                foreach ($columns as $column) {
-                    // PostgreSQL strips the accents from the text the same way it does from the column
-                    $unaccent
-                        ? $query->orWhereRaw('unaccent(' . $column . ') ilike unaccent(?)', [$pattern])
-                        : $query->orWhereLike($column, $pattern);
+            $query->where(function(Builder $query) use ($columns, $relations, $pattern, $unaccent): void {
+                static::orWhereAnyColumn($query, $columns, $pattern, $unaccent);
+
+                foreach ($relations as $relation => $relatedColumns) {
+                    // in a group of its own, so that its ORs don't undo the condition tying the record to its parent
+                    $query->orWhereHas($relation, fn(Builder $related) => $related->where(
+                        fn(Builder $related) => static::orWhereAnyColumn($related, $relatedColumns, $pattern, $unaccent)
+                    ));
                 }
             });
         }
 
         return $query;
+    }
+
+    /**
+     * @param  Builder<covariant Model>  $query
+     * @param  list<literal-string>  $columns
+     */
+    protected static function orWhereAnyColumn(Builder $query, array $columns, string $pattern, bool $unaccent): void
+    {
+        foreach ($columns as $column) {
+            // PostgreSQL strips the accents from the text the same way it does from the column
+            $unaccent
+                ? $query->orWhereRaw('unaccent(' . $column . ') ilike unaccent(?)', [$pattern])
+                : $query->orWhereLike($column, $pattern);
+        }
     }
 
     /**

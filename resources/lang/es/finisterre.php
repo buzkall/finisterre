@@ -112,7 +112,7 @@ return [
         'clear'            => 'Limpiar filtros',
         'clear_text'       => 'Borrar texto',
         'assignee'         => 'Asignada a',
-        'text_description' => 'Busca en título o descripción',
+        'text_description' => 'Busca en título, descripción o comentarios',
         'show_archived'    => 'Mostrar archivadas',
         'with_changes'     => 'Solo con cambios para mí',
         'reset'            => 'Resetear filtros'

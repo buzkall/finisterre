@@ -112,7 +112,7 @@ return [
         'clear'            => 'Netejar filtres',
         'clear_text'       => 'Esborrar text',
         'assignee'         => 'Assignada a',
-        'text_description' => 'Cerca al títol o descripció',
+        'text_description' => 'Cerca al títol, la descripció o els comentaris',
         'show_archived'    => 'Mostrar arxivades',
         'with_changes'     => 'Només amb canvis per a mi',
         'reset'            => 'Restablir filtres'
