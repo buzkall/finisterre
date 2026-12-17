@@ -71,6 +71,8 @@ class ViewFinisterreTask extends ViewRecord
 
             $this->getCopyMarkdownAction(),
 
+            $this->getMarkAsUnreadAction(),
+
             ...$this->getArchiveActions(),
 
             $this->getDeleteAction(),

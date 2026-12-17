@@ -163,8 +163,12 @@ return [
     'attachments_max_size'             => 'Archivos permitidos: imágenes, PDF y vídeos. Tamaño máximo: :size por archivo.',
     'related_record'                   => 'Registro relacionado',
 
+    'mark_as_unread' => [
+        'label'  => 'Marcar como no leída',
+        'marked' => 'Tarea marcada como no leída',
+    ],
     'export_markdown' => [
-        'label'    => 'Exportar como markdown',
+        'label'    => 'Exportar como md',
         'help'     => 'Descarga un ZIP con las tareas elegidas en un archivo tasks.md, con sus subtareas y comentarios, y una carpeta assets con sus adjuntos e imágenes. Elige los estados para listar sus tareas, todas marcadas; las archivadas no aparecen.',
         'statuses' => 'Estados',
         'tasks'    => 'Tareas',

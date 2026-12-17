@@ -30,6 +30,25 @@ trait InteractsWithTaskPage
     }
 
     /**
+     * Brings the blue "changed" dot back on the board card, for this user only. It
+     * leaves for the board, because opening the task again would clear the dot.
+     */
+    protected function getMarkAsUnreadAction(): Action
+    {
+        return Action::make('markAsUnread')
+            ->label(__('finisterre::finisterre.mark_as_unread.label'))
+            ->icon(Heroicon::OutlinedEnvelope)
+            ->color('gray')
+            ->successNotificationTitle(__('finisterre::finisterre.mark_as_unread.marked'))
+            ->successRedirectUrl(fn(): string => $this->getKanbanBoardUrl())
+            ->action(function(Action $action): void {
+                $this->record->taskChanges()->firstOrCreate(['user_id' => auth()->id()]);
+
+                $action->success();
+            });
+    }
+
+    /**
      * @return array<Action>
      */
     protected function getArchiveActions(): array

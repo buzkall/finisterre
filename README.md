@@ -417,9 +417,9 @@ somebody, so not to the assignee on their own task.
 The mute is kept in the default cache store, so the web servers and the queue workers have to share
 it, as the grouping above already requires.
 
-## Export as markdown
+## Export as md
 
-**Export as markdown**, at the top of the board, downloads several tasks as a ZIP: a `tasks.md` with
+**Export as md**, at the top of the board, downloads several tasks as a ZIP: a `tasks.md` with
 each task as "Copy as markdown" on the task page writes it (details, description, subtasks, attachments
 and comments), and an `assets/` folder with their attachments and the images of their descriptions and
 comments, which the markdown links by relative path. Use it to size up the pending work, or hand a

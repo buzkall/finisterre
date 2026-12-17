@@ -2,6 +2,12 @@
 
 All notable changes to `finisterre` will be documented in this file.
 
+## 4.25.0 - 2026-12-17
+
+- "Mark as unread" on the task page and its edit page brings back the blue dot on the task's card, only for you, and
+  returns to the board. Opening the task clears the dot again.
+- The board's "Export as markdown" button is now called "Export as md".
+
 ## 4.24.0 - 2026-12-14
 
 - The board's text search looks in the comments too: each word typed can be in the title, the description or a comment

@@ -163,8 +163,12 @@ return [
     'attachments_max_size'             => 'Allowed files: images, PDF and videos. Maximum size: :size per file.',
     'related_record'                   => 'Related record',
 
+    'mark_as_unread' => [
+        'label'  => 'Mark as unread',
+        'marked' => 'Task marked as unread',
+    ],
     'export_markdown' => [
-        'label'    => 'Export as markdown',
+        'label'    => 'Export as md',
         'help'     => 'Downloads a ZIP with the picked tasks in a tasks.md file, with their subtasks and comments, and an assets folder with their attachments and images. Pick the statuses to list their tasks, all ticked; archived ones are not listed.',
         'statuses' => 'Statuses',
         'tasks'    => 'Tasks',

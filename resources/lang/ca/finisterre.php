@@ -163,8 +163,12 @@ return [
     'attachments_max_size'             => 'Fitxers permesos: imatges, PDF i vídeos. Mida màxima: :size per fitxer.',
     'related_record'                   => 'Registre relacionat',
 
+    'mark_as_unread' => [
+        'label'  => 'Marcar com a no llegida',
+        'marked' => 'Tasca marcada com a no llegida',
+    ],
     'export_markdown' => [
-        'label'    => 'Exportar com a markdown',
+        'label'    => 'Exportar com a md',
         'help'     => 'Descarrega un ZIP amb les tasques triades en un fitxer tasks.md, amb les seves subtasques i comentaris, i una carpeta assets amb els seus adjunts i imatges. Tria els estats per llistar les seves tasques, totes marcades; les arxivades no hi apareixen.',
         'statuses' => 'Estats',
         'tasks'    => 'Tasques',

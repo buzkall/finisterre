@@ -2,6 +2,7 @@
 
 use Arzcode\Finisterre\Enums\TaskPriorityEnum;
 use Arzcode\Finisterre\Enums\TaskStatusEnum;
+use Arzcode\Finisterre\Filament\Pages\TasksKanbanBoard;
 use Arzcode\Finisterre\Filament\Resources\FinisterreTask\Pages\CreateFinisterreTask;
 use Arzcode\Finisterre\Filament\Resources\FinisterreTask\Pages\EditFinisterreTask;
 use Arzcode\Finisterre\Filament\Resources\FinisterreTask\Pages\ViewFinisterreTask;
@@ -90,6 +91,18 @@ it('clears the change indicator for the user opening the task', function() {
     expect($task->taskChanges()->where('user_id', $this->user->id)->exists())->toBeFalse()
         ->and($task->taskChanges()->count())->toBe(1);
 });
+
+it('marks the task as unread for the current user and returns to the board', function(string $page) {
+    $task = pageTask();
+    $task->taskChanges()->delete();
+
+    Livewire::test($page, ['record' => $task->getKey()])
+        ->callAction('markAsUnread')
+        ->assertNotified(__('finisterre::finisterre.mark_as_unread.marked'))
+        ->assertRedirect(TasksKanbanBoard::getUrl());
+
+    expect($task->taskChanges()->pluck('user_id')->all())->toBe([$this->user->id]);
+})->with([[ViewFinisterreTask::class], [EditFinisterreTask::class]]);
 
 it('changes the status from the dropdown', function() {
     $task = pageTask();
