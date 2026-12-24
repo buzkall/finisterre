@@ -143,18 +143,14 @@ class PendingTaskNotifications
 
         if ($entry['assignee'] && $assignee instanceof Model && $assignee->getKey() !== $me) {
             $this->notify($task, $assignee, $changes);
-
-            // It texts one fixed number, so it goes once, with the assignee's notification.
-            if ($entry['isNew'] && TaskSmsNotification::texts($task->priority)) {
-                UserModel::notify($assignee, new TaskSmsNotification($task));
-            }
         }
 
-        if ($this->raisedToTextingPriority($entry)) {
-            // Whoever raised it, and whether the task has an assignee or not.
+        if ($this->createdWithTextingPriority($entry) || $this->raisedToTextingPriority($entry)) {
+            // It texts one fixed number, so it goes once, whoever saved the task and
+            // whether it has an assignee or not.
             (new AnonymousNotifiable)
                 ->route(SMSChannel::class, config('finisterre.sms_notification.notify_to'))
-                ->notify(new TaskSmsNotification($task, $entry['priorityBefore']));
+                ->notify(new TaskSmsNotification($task, $entry['isNew'] ? null : $entry['priorityBefore']));
         }
 
         $others = array_values(array_diff($entry['recipients'], [$me, $task->creator_id, $task->assignee_id]));
@@ -163,6 +159,19 @@ class PendingTaskNotifications
             $task->taskChanges()->firstOrCreate(['user_id' => $user->getKey()]);
             $this->notify($task, $user, $changes);
         }
+    }
+
+    /**
+     * Whether a new task was saved with a priority that texts. Followers added to it
+     * on their own, once its notification is sent, do not text again.
+     *
+     * @param  array{task: FinisterreTask, isNew: bool, assignee: bool}  $entry
+     */
+    protected function createdWithTextingPriority(array $entry): bool
+    {
+        return $entry['isNew']
+            && $entry['assignee']
+            && TaskSmsNotification::texts($entry['task']->priority);
     }
 
     /**

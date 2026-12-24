@@ -133,7 +133,7 @@ it('makes the people picked followers of the new task and tells them about it', 
     Notification::assertSentTo($follower, TaskNotification::class);
     Notification::assertNotSentTo($follower, TaskSmsNotification::class);
     Notification::assertSentToTimes($assignee, TaskNotification::class, 1);
-    Notification::assertSentToTimes($assignee, TaskSmsNotification::class, 1);
+    Notification::assertSentOnDemandTimes(TaskSmsNotification::class, 1);
     Notification::assertNotSentTo($this->user, TaskNotification::class);
 });
 

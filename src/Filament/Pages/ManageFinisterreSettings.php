@@ -379,6 +379,8 @@ class ManageFinisterreSettings extends Page
                         TextInput::make('sms_auth_key')
                             ->label(__('finisterre::finisterre.settings.sms_auth_key'))
                             ->password()
+                            // A password the browser fills in would replace the stored key.
+                            ->autocomplete('new-password')
                             ->placeholder(fn(): ?string => $this->secretPlaceholder('sms_auth_key'))
                             ->revealable()
                             ->visible(fn(Get $get): bool => (bool)$get('sms_enabled'))
@@ -437,7 +439,7 @@ class ManageFinisterreSettings extends Page
         $settings->comments_icon_empty = Typed::string($data['comments_icon_empty']);
         $settings->sms_enabled = (bool)$data['sms_enabled'];
         $settings->sms_url = Typed::string($data['sms_url']);
-        $settings->sms_auth_key = Typed::nullableString($data['sms_auth_key'] ?? null) ?? $settings->sms_auth_key;
+        $settings->sms_auth_key = Typed::nullableString(trim(Typed::string($data['sms_auth_key'] ?? null))) ?? $settings->sms_auth_key;
         $settings->sms_sender = Typed::nullableString($data['sms_sender']);
         $settings->sms_notify_to = Typed::nullableString($data['sms_notify_to']);
         $settings->sms_notify_priorities = Typed::strings($data['sms_notify_priorities'] ?? []);

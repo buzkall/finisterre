@@ -2,6 +2,15 @@
 
 All notable changes to `finisterre` will be documented in this file.
 
+## 4.26.0 - 2026-12-25
+
+- A text message the SMS gateway refuses (a wrong key, say) is reported as an exception with the gateway's reason,
+  never with the key. smsarena answers those with a 200, so they were lost without a trace.
+- A new task with a priority that texts sends its text message also when it is assigned to whoever creates it, or to
+  nobody. It only went out along with the assignee's email.
+- The SMS key is saved without the spaces around it, and the browser is asked not to fill the field with a saved
+  password, which would replace the key.
+
 ## 4.25.0 - 2026-12-17
 
 - "Mark as unread" on the task page and its edit page brings back the blue dot on the task's card, only for you, and

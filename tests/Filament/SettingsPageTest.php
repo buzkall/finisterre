@@ -253,6 +253,21 @@ it('refuses an sms url that is not a public https address', function(string $url
     'plain http'                 => 'http://example.test/sms',
 ]);
 
+it('trims the sms key, and keeps the stored one when left blank', function() {
+    $page = Livewire::test(ManageFinisterreSettings::class)
+        ->set('data.sms_enabled', true)
+        ->assertSeeHtml('autocomplete="new-password"')
+        ->set('data.sms_auth_key', " the-key\n")
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(app(FinisterreSettings::class)->sms_auth_key)->toBe('the-key');
+
+    $page->set('data.sms_auth_key', '  ')->call('save')->assertHasNoErrors();
+
+    expect(app(FinisterreSettings::class)->sms_auth_key)->toBe('the-key');
+});
+
 it('saves a public https sms url', function() {
     Livewire::test(ManageFinisterreSettings::class)
         ->set('data.sms_enabled', true)

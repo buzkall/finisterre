@@ -126,6 +126,32 @@ it('does not follow a redirect from the sms gateway', function() {
     Http::assertSent(fn($request): bool => str_starts_with($request->url(), 'https://sms.example.com/send'));
 });
 
+it('reports a text the gateway refuses, without the key', function(string $body, int $status, string $reason) {
+    SafeUrl::resolveUsing(fn(): array => ['203.0.113.10']);
+    Http::fake(['*' => Http::response($body, $status)]);
+    Exceptions::fake();
+
+    sendSmsTo('https://sms.example.com/send');
+
+    Exceptions::assertReported(fn(RuntimeException $exception): bool => str_contains($exception->getMessage(), $reason)
+        && ! str_contains($exception->getMessage(), 'top-secret'));
+})->with([
+    'an error answered with 200' => ["ERROR: Clave de autenticación no es válido.;invalid_key;0\n", 200, 'invalid_key'],
+    'an error with the key'      => ['ERROR: top-secret is not valid', 200, '[key] is not valid'],
+    'a server error'             => ['Down', 503, 'HTTP 503: Down'],
+]);
+
+it('reports nothing when the gateway accepts the text', function() {
+    SafeUrl::resolveUsing(fn(): array => ['203.0.113.10']);
+    Http::fake(['*' => Http::response('OK')]);
+    Exceptions::fake();
+
+    sendSmsTo('https://sms.example.com/send');
+
+    Http::assertSentCount(1);
+    Exceptions::assertNothingReported();
+});
+
 it('sends nothing to a gateway whose name does not resolve', function() {
     SafeUrl::resolveUsing(fn(): array => []);
     Http::fake();

@@ -3,6 +3,7 @@
 namespace Arzcode\Finisterre\Support;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -50,7 +51,30 @@ class SmsGateway
         // the day the gateway moves: the URL in the settings needs updating.
         if ($response->redirect()) {
             report(new RuntimeException('Finisterre did not send the text message: the SMS API answered with a redirect to ' . $response->header('Location') . '. Update the SMS API URL in the settings.'));
+
+            return;
         }
+
+        // smsarena answers 200 to a text it refuses, with the reason in the body:
+        // "ERROR: Clave de autenticación no es válido.;invalid_key;0".
+        if ($response->failed() || str_starts_with(strtoupper(ltrim($response->body())), 'ERROR')) {
+            report(new RuntimeException('Finisterre did not send the text message: the SMS API answered with HTTP ' . $response->status() . ': ' . static::reason($response->body())));
+        }
+    }
+
+    /**
+     * The gateway's reply, short enough to report and without the key, in case it
+     * repeats the request.
+     */
+    protected static function reason(string $body): string
+    {
+        $key = Typed::string(config('finisterre.sms_notification.auth_key'));
+
+        if ($key !== '') {
+            $body = str_replace([$key, urlencode($key), rawurlencode($key)], '[key]', $body);
+        }
+
+        return Str::limit(trim(strip_tags($body)), 200);
     }
 
     /**

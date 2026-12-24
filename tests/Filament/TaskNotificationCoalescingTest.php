@@ -198,8 +198,8 @@ it('sends the text message with the notification of a new task, not with other c
 
     runDeferred();
 
-    Notification::assertSentToTimes($this->assignee, TaskSmsNotification::class, 1);
-    Notification::assertSentTo($this->assignee, TaskSmsNotification::class, fn(TaskSmsNotification $notification): bool => $notification->from === null);
+    Notification::assertSentOnDemandTimes(TaskSmsNotification::class, 1);
+    Notification::assertSentOnDemand(TaskSmsNotification::class, fn(TaskSmsNotification $notification): bool => $notification->from === null);
     Notification::assertSentTo($this->assignee, TaskNotification::class, fn(TaskNotification $notification): bool => $notification->task->is($new) && $notification->taskChanges === []);
 
     Notification::fake();
@@ -210,6 +210,26 @@ it('sends the text message with the notification of a new task, not with other c
     Notification::assertSentTo($this->assignee, TaskNotification::class);
     Notification::assertSentTimes(TaskSmsNotification::class, 0);
 });
+
+it('texts about a new task whether it is assigned to its creator or to nobody', function(bool $assigned) {
+    enableSms();
+    config(['finisterre.fallback_notifiable_id' => null]);
+
+    FinisterreTask::factory()->create([
+        'creator_id'  => auth()->id(),
+        'assignee_id' => $assigned ? auth()->id() : null,
+        'status'      => TaskStatusEnum::Open,
+        'priority'    => TaskPriorityEnum::Urgent
+    ]);
+
+    runDeferred();
+
+    Notification::assertSentTimes(TaskNotification::class, 0);
+    Notification::assertSentOnDemandTimes(TaskSmsNotification::class, 1);
+})->with([
+    'assigned to its creator' => true,
+    'without assignee'        => false
+]);
 
 it('does not queue the text for a new task with a priority that does not text', function() {
     enableSms();
